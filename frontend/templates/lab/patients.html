@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Patients{% endblock %}
+{% block breadcrumb %}
+  <a href="{{ url_for('lab.dashboard') }}" class="breadcrumb-link">Lab Dashboard</a>
+  <span class="breadcrumb-sep">›</span>
+  <span class="breadcrumb">Patients</span>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">All Registered Patients</h2>
+    <a href="{{ url_for('lab.add_patient') }}" class="btn btn-primary btn-sm">✚ Register Patient</a>
+  </div>
+  {% if patients %}
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead><tr><th>MRN</th><th>Full Name</th><th>Age</th><th>Gender</th><th>Assigned Doctor</th><th>Visits</th><th>Latest Risk</th><th>Registered</th><th></th></tr></thead>
+      <tbody>
+        {% for p in patients %}
+        {% set hp = p.latest_heart_prediction %}
+        <tr>
+          <td class="muted">{{ p.mrn }}</td>
+          <td>
+            <a href="{{ url_for('lab.patient_detail', patient_id=p.id) }}"
+               style="font-weight:600;color:var(--primary);text-decoration:none">
+              {{ p.full_name }}
+            </a>
+            {% if p.user %}<br/><span class="muted" style="font-size:.72rem">@{{ p.user.username }}</span>{% endif %}
+          </td>
+          <td>{{ p.age or '—' }}</td>
+          <td>{{ p.gender or '—' }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('lab.assign_doctor', patient_id=p.id) }}" style="display:flex;gap:.4rem;align-items:center">
+              <select name="doctor_id" class="form-select" style="font-size:.75rem;padding:.25rem .5rem">
+                <option value="">Unassigned</option>
+                {% for d in doctors %}
+                <option value="{{ d.id }}" {% if p.assigned_doctor_id == d.id %}selected{% endif %}>{{ d.full_name }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-sm btn-outline">✓</button>
+            </form>
+          </td>
+          <td>{{ p.visits|length }}</td>
+          <td>{% if hp %}<span class="risk-badge" style="background:{{ hp.risk_tier_bg }};color:{{ hp.risk_tier_color }}">{{ hp.risk_tier }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="muted">{{ p.created_at.strftime('%d %b %Y') }}</td>
+          <td style="white-space:nowrap">
+            <a href="{{ url_for('lab.patient_detail', patient_id=p.id) }}"
+               class="btn btn-sm btn-outline">Detail →</a>
+            <a href="{{ url_for('predict.new_visit_form', patient_id=p.id) }}"
+               class="btn btn-sm btn-primary">+ Visit</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">🩺</div>
+    <div class="empty-title">No patients registered yet.</div>
+    <a href="{{ url_for('lab.add_patient') }}" class="btn btn-primary">Register First Patient</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}{% endblock %}

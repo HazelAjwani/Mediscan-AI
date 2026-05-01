@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+
+{% block title %}Results — {{ patient.name }}{% endblock %}
+{% block breadcrumb %}
+  <a href="{{ url_for('patients.dashboard') }}" class="breadcrumb-link">Dashboard</a>
+  <span class="breadcrumb-sep">›</span>
+  <a href="{{ url_for('patients.history') }}" class="breadcrumb-link">History</a>
+  <span class="breadcrumb-sep">›</span>
+  <span class="breadcrumb">{{ patient.name }}</span>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Patient header ───────────────────────────────────────────────────────── -->
+<div class="results-header">
+  <div class="patient-avatar">{{ patient.name[0]|upper }}</div>
+  <div class="patient-meta">
+    <h1 class="patient-name">{{ patient.name }}</h1>
+    <div class="patient-sub">
+      Age {{ patient.age }} &nbsp;·&nbsp; Assessed {{ patient.created_at.strftime('%d %b %Y, %H:%M') }}
+      &nbsp;·&nbsp; Patient #{{ patient.id }}
+    </div>
+  </div>
+  <a href="{{ url_for('predict.new_patient') }}" class="btn btn-outline">
+    ✚ New Assessment
+  </a>
+</div>
+
+<!-- ── High-risk alert banner ────────────────────────────────────────────────── -->
+{% if heart_pred and heart_pred.risk_tier == 'HIGH' %}
+<div class="alert-banner alert-high" role="alert">
+  <span class="alert-icon">⚠</span>
+  <div>
+    <strong>HIGH RISK — Immediate Clinical Review Required</strong><br/>
+    {{ heart_pred.risk_tier_label }}
+  </div>
+</div>
+{% elif heart_pred and heart_pred.risk_tier == 'MONITOR' %}
+<div class="alert-banner alert-monitor" role="alert">
+  <span class="alert-icon">◔</span>
+  <div>
+    <strong>MONITOR — Follow-up Recommended</strong><br/>
+    {{ heart_pred.risk_tier_label }}
+  </div>
+</div>
+{% endif %}
+
+{% if pneumo_pred and pneumo_pred.risk_tier == 'HIGH' %}
+<div class="alert-banner alert-high" role="alert">
+  <span class="alert-icon">⚠</span>
+  <div>
+    <strong>PNEUMONIA ALERT — {{ pneumo_pred.predicted_class }} Detected</strong><br/>
+    {{ pneumo_pred.risk_tier_label }}
+  </div>
+</div>
+{% endif %}
+
+
+<!-- ── Risk score gauges ──────────────────────────────────────────────────── -->
+<div class="gauge-row">
+
+  {% if heart_pred %}
+  <div class="card gauge-card">
+    <div class="card-header">
+      <h2 class="card-title">🫀 Cardiac Risk Score</h2>
+    </div>
+    <div class="gauge-wrap">
+      <svg class="gauge-svg" viewBox="0 0 200 120">
+        <!-- Background arc -->
+        <path d="M 20 110 A 90 90 0 0 1 180 110" stroke="#E2E8F0" stroke-width="16"
+              fill="none" stroke-linecap="round" />
+        <!-- Colour zones -->
+        <path d="M 20 110 A 90 90 0 0 1 80 24" stroke="#2E7D32" stroke-width="16"
+              fill="none" stroke-linecap="round" opacity="0.35" />
+        <path d="M 80 24 A 90 90 0 0 1 138 33" stroke="#E65100" stroke-width="16"
+              fill="none" stroke-linecap="round" opacity="0.35" />
+        <path d="M 138 33 A 90 90 0 0 1 180 110" stroke="#D32F2F" stroke-width="16"
+              fill="none" stroke-linecap="round" opacity="0.35" />
+        <!-- Score arc (animated via CSS) -->
+        <path id="heartArc" d="M 20 110 A 90 90 0 0 1 180 110" fill="none"
+              stroke="{{ heart_pred.risk_tier_color }}" stroke-width="16"
+              stroke-linecap="round"
+              stroke-dasharray="283"
+              stroke-dashoffset="{{ 283 - (283 * heart_pred.risk_score / 100)|int }}"
+              class="gauge-fill" />
+        <!-- Centre text -->
+        <text x="100" y="94" text-anchor="middle" font-size="30" font-weight="700"
+              fill="{{ heart_pred.risk_tier_color }}">{{ heart_pred.risk_score }}</text>
+        <text x="100" y="112" text-anchor="middle" font-size="10"
+              fill="#64748B">/ 100</text>
+      </svg>
+    </div>
+    <div class="gauge-label" style="color:{{ heart_pred.risk_tier_color }}">
+      {{ heart_pred.risk_tier }}
+    </div>
+    <div class="gauge-conf">
+      Model confidence: <strong>{{ heart_pred.confidence_pct }}%</strong>
+      &nbsp;·&nbsp; {{ heart_pred.predicted_class }}
+    </div>
+    {% if heart_pred.triggered_rules %}
+    <div class="triggered-rules">
+      <div class="rules-title">Triggered Clinical Rules</div>
+      {% for rule in heart_pred.triggered_rules %}
+      <div class="rule-chip">⚡ {{ rule }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if pneumo_pred %}
+  <div class="card gauge-card">
+    <div class="card-header">
+      <h2 class="card-title">🫁 Pneumonia Risk Score</h2>
+    </div>
+    <div class="gauge-wrap">
+      <svg class="gauge-svg" viewBox="0 0 200 120">
+        <path d="M 20 110 A 90 90 0 0 1 180 110" stroke="#E2E8F0" stroke-width="16"
+              fill="none" stroke-linecap="round" />
+        <path id="pneumoArc" d="M 20 110 A 90 90 0 0 1 180 110" fill="none"
+              stroke="{{ pneumo_pred.risk_tier_color }}" stroke-width="16"
+              stroke-linecap="round"
+              stroke-dasharray="283"
+              stroke-dashoffset="{{ 283 - (283 * pneumo_pred.risk_score / 100)|int }}"
+              class="gauge-fill" />
+        <text x="100" y="94" text-anchor="middle" font-size="30" font-weight="700"
+              fill="{{ pneumo_pred.risk_tier_color }}">{{ pneumo_pred.risk_score }}</text>
+        <text x="100" y="112" text-anchor="middle" font-size="10" fill="#64748B">/ 100</text>
+      </svg>
+    </div>
+    <div class="gauge-label" style="color:{{ pneumo_pred.risk_tier_color }}">
+      {{ pneumo_pred.risk_tier }}
+    </div>
+    <div class="gauge-conf">
+      Prediction: <strong>{{ pneumo_pred.predicted_class }}</strong>
+      &nbsp;·&nbsp; {{ pneumo_pred.confidence_pct }}% confidence
+    </div>
+    {% if pneumo_pred.triggered_rules %}
+    <div class="triggered-rules">
+      <div class="rules-title">Triggered Clinical Rules</div>
+      {% for rule in pneumo_pred.triggered_rules %}
+      <div class="rule-chip">⚡ {{ rule }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Clinical features summary card -->
+  {% if patient.clinical_input %}
+  {% set ci = patient.clinical_input %}
+  <div class="card gauge-card">
+    <div class="card-header">
+      <h2 class="card-title">📋 Clinical Parameters</h2>
+    </div>
+    <div class="features-table">
+      <div class="feat-row"><span class="feat-name">Age</span><span class="feat-val">{{ ci.age | int }}</span></div>
+      <div class="feat-row"><span class="feat-name">Sex</span><span class="feat-val">{{ 'Male' if ci.sex == 1 else 'Female' }}</span></div>
+      <div class="feat-row"><span class="feat-name">Chest Pain</span><span class="feat-val">{{ ci.cp | int }}</span></div>
+      <div class="feat-row"><span class="feat-name">Resting BP</span><span class="feat-val">{{ ci.trestbps | int }} mmHg</span></div>
+      <div class="feat-row"><span class="feat-name">Cholesterol</span><span class="feat-val">{{ ci.chol | int }} mg/dl</span></div>
+      <div class="feat-row"><span class="feat-name">Fasting BS>120</span><span class="feat-val">{{ 'Yes' if ci.fbs == 1 else 'No' }}</span></div>
+      <div class="feat-row"><span class="feat-name">Max Heart Rate</span><span class="feat-val">{{ ci.thalach | int }} bpm</span></div>
+      <div class="feat-row"><span class="feat-name">Exercise Angina</span><span class="feat-val">{{ 'Yes' if ci.exang == 1 else 'No' }}</span></div>
+      <div class="feat-row"><span class="feat-name">ST Depression</span><span class="feat-val">{{ ci.oldpeak }}</span></div>
+      <div class="feat-row"><span class="feat-name">Major Vessels</span><span class="feat-val">{{ ci.ca | int }}</span></div>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+
+
+<!-- ── SHAP Section ───────────────────────────────────────────────────────── -->
+{% if heart_exp and (heart_exp.shap_waterfall_b64 or shap_chart_data) %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">🔍 SHAP Explanations — Cardiac Prediction</h2>
+    <span class="card-sub">SHapley Additive exPlanations — feature contributions to this patient's score</span>
+  </div>
+
+  <div class="explain-grid">
+    <!-- Waterfall image -->
+    {% if heart_exp.shap_waterfall_b64 %}
+    <div class="explain-panel">
+      <div class="explain-title">Patient Waterfall Plot</div>
+      <img src="data:image/png;base64,{{ heart_exp.shap_waterfall_b64 }}"
+           alt="SHAP Waterfall" class="explain-img" />
+    </div>
+    {% endif %}
+
+    <!-- Interactive Chart.js bar -->
+    {% if shap_chart_data %}
+    <div class="explain-panel">
+      <div class="explain-title">Top Feature Contributions (interactive)</div>
+      <canvas id="shapChart" height="300"></canvas>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Global SHAP -->
+  {% if global_shap_b64 %}
+  <div class="explain-panel" style="margin-top:1rem">
+    <div class="explain-title">Global Feature Importance (test set)</div>
+    <img src="data:image/png;base64,{{ global_shap_b64 }}"
+         alt="Global SHAP" class="explain-img explain-img-wide" />
+  </div>
+  {% endif %}
+
+</div>
+{% endif %}
+
+
+<!-- ── LIME Section ──────────────────────────────────────────────────────── -->
+{% if heart_exp and (heart_exp.lime_b64 or lime_chart_data) %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">🔬 LIME Explanation — Local Surrogate Model</h2>
+    <span class="card-sub">Local Interpretable Model-Agnostic Explanations — locally faithful linear approximation</span>
+  </div>
+
+  <div class="explain-grid">
+    {% if heart_exp.lime_b64 %}
+    <div class="explain-panel">
+      <div class="explain-title">LIME Neighbourhood Explanation</div>
+      <img src="data:image/png;base64,{{ heart_exp.lime_b64 }}"
+           alt="LIME" class="explain-img" />
+    </div>
+    {% endif %}
+
+    {% if lime_chart_data %}
+    <div class="explain-panel">
+      <div class="explain-title">Feature Weights (interactive)</div>
+      <canvas id="limeChart" height="300"></canvas>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+
+<!-- ── Grad-CAM / Pneumonia Section ──────────────────────────────────────── -->
+{% if pneumo_pred and pneumo_exp %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">🩻 Chest X-Ray Analysis — ResNet-18 + Grad-CAM</h2>
+    <span class="card-sub">Gradient-weighted Class Activation Mapping — highlights regions driving pneumonia classification</span>
+  </div>
+
+  <div class="xray-results">
+    {% if pneumo_exp.xray_b64 %}
+    <div class="xray-panel">
+      <div class="explain-title">Original X-Ray</div>
+      <img src="data:image/png;base64,{{ pneumo_exp.xray_b64 }}"
+           alt="Original X-ray" class="xray-img" />
+    </div>
+    {% endif %}
+
+    {% if pneumo_exp.gradcam_b64 %}
+    <div class="xray-panel">
+      <div class="explain-title">Grad-CAM Overlay</div>
+      <img src="data:image/png;base64,{{ pneumo_exp.gradcam_b64 }}"
+           alt="Grad-CAM" class="xray-img" />
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="pneumo-conf-bar">
+    <span class="conf-label">PNEUMONIA probability</span>
+    <div class="conf-track">
+      <div class="conf-fill"
+           style="width:{{ pneumo_pred.confidence_pct }}%;
+                  background:{{ pneumo_pred.risk_tier_color }}"></div>
+    </div>
+    <span class="conf-pct">{{ pneumo_pred.confidence_pct }}%</span>
+  </div>
+</div>
+{% endif %}
+
+
+<!-- ── SHAP vs LIME agreement summary ─────────────────────────────────────── -->
+{% if shap_chart_data and lime_chart_data %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">📊 SHAP ↔ LIME Agreement Analysis</h2>
+    <span class="card-sub">Top features ranked by each method — convergence validates explanation reliability</span>
+  </div>
+  <div class="agreement-table">
+    <div class="agree-col">
+      <div class="agree-head">SHAP Top Features</div>
+      {% for d in shap_chart_data[:5] %}
+      <div class="agree-row {% if d.value > 0 %}pos{% else %}neg{% endif %}">
+        <span>{{ d.label }}</span>
+        <span>{{ d.value }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="agree-col">
+      <div class="agree-head">LIME Top Features</div>
+      {% for d in lime_chart_data[:5] %}
+      <div class="agree-row {% if d.value > 0 %}pos{% else %}neg{% endif %}">
+        <span>{{ d.label }}</span>
+        <span>{{ d.value }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+
+<div class="results-footer">
+  <a href="{{ url_for('patients.history') }}" class="btn btn-outline">← View All Patients</a>
+  <a href="{{ url_for('predict.new_patient') }}" class="btn btn-primary">✚ New Assessment</a>
+</div>
+
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+const SHAP_DATA = {{ shap_chart_data | tojson }};
+const LIME_DATA = {{ lime_chart_data | tojson }};
+
+function buildHorizBar(canvasId, data, title) {
+  if (!data || data.length === 0) return;
+  const el = document.getElementById(canvasId);
+  if (!el) return;
+  new Chart(el.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: data.map(d => d.label),
+      datasets: [{
+        label: title,
+        data:   data.map(d => d.value),
+        backgroundColor: data.map(d => d.color + 'CC'),
+        borderColor:     data.map(d => d.color),
+        borderWidth: 1,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false },
+                 tooltip: { callbacks: {
+                   label: c => ` ${c.parsed.x >= 0 ? '+' : ''}${c.parsed.x.toFixed(4)}`
+                 }}},
+      scales: {
+        x: { grid: { color: '#E2E8F0' },
+             ticks: { font: { size: 11 } } },
+        y: { ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+buildHorizBar('shapChart', SHAP_DATA, 'SHAP Value');
+buildHorizBar('limeChart', LIME_DATA, 'LIME Weight');
+</script>
+{% endblock %}

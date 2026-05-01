@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Patient History{% endblock %}
+{% block breadcrumb %}
+  <a href="{{ url_for('patients.dashboard') }}" class="breadcrumb-link">Dashboard</a>
+  <span class="breadcrumb-sep">›</span>
+  <span class="breadcrumb">Patient History</span>
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">All Patient Assessments</h2>
+    <a href="{{ url_for('predict.new_patient') }}" class="btn btn-primary btn-sm">✚ New</a>
+  </div>
+
+  {% if patients %}
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Patient</th>
+          <th>Age</th>
+          <th>Cardiac Risk</th>
+          <th>Score</th>
+          <th>Confidence</th>
+          <th>Pneumonia</th>
+          <th>Assessed</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in patients %}
+        {% set hp = p.heart_prediction %}
+        {% set pp = p.pneumonia_prediction %}
+        <tr>
+          <td class="muted">{{ p.id }}</td>
+          <td><strong>{{ p.name }}</strong></td>
+          <td>{{ p.age }}</td>
+          <td>
+            {% if hp %}
+            <span class="risk-badge" style="background:{{ hp.risk_tier_bg }};color:{{ hp.risk_tier_color }}">
+              {{ hp.risk_tier }}
+            </span>
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          <td>
+            {% if hp %}
+            <div class="score-mini">
+              <div class="score-bar"
+                   style="width:{{ hp.risk_score }}%;background:{{ hp.risk_tier_color }}"></div>
+              <span>{{ hp.risk_score }}</span>
+            </div>
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          <td class="muted">
+            {% if hp %}{{ hp.confidence_pct }}%{% else %}—{% endif %}
+          </td>
+          <td>
+            {% if pp %}
+            <span class="risk-badge"
+                  style="background:{{ pp.risk_tier_bg }};color:{{ pp.risk_tier_color }}">
+              {{ pp.predicted_class }}
+            </span>
+            {% else %}<span class="muted">No X-ray</span>{% endif %}
+          </td>
+          <td class="muted">{{ p.created_at.strftime('%d %b %Y %H:%M') }}</td>
+          <td>
+            <a href="{{ url_for('patients.results', patient_id=p.id) }}"
+               class="btn btn-sm btn-outline">View →</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">🩺</div>
+    <div class="empty-title">No patients assessed yet</div>
+    <a href="{{ url_for('predict.new_patient') }}" class="btn btn-primary">
+      Start Assessment
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}

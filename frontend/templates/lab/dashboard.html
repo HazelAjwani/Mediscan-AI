@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Lab Dashboard{% endblock %}
+{% block breadcrumb %}<span class="breadcrumb">Lab Dashboard</span>{% endblock %}
+
+{% block content %}
+
+<!-- Stats -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-icon blue">👥</div>
+    <div class="stat-info"><div class="stat-value">{{ stats.total }}</div><div class="stat-label">Total Patients</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon blue">🩺</div>
+    <div class="stat-info"><div class="stat-value">{{ doctors|length }}</div><div class="stat-label">Doctors</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon red">⚠</div>
+    <div class="stat-info"><div class="stat-value" style="color:#D32F2F">{{ stats.high }}</div><div class="stat-label">High Risk</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon orange">◔</div>
+    <div class="stat-info"><div class="stat-value" style="color:#E65100">{{ stats.monitor }}</div><div class="stat-label">Monitor</div></div>
+  </div>
+</div>
+
+<!-- Quick actions -->
+<div class="quick-action-banner">
+  <div><div class="qa-title">Register a New Patient</div>
+  <div class="qa-sub">Add patient demographics and assign to a doctor.</div></div>
+  <div style="display:flex;gap:.75rem">
+    <a href="{{ url_for('lab.add_patient') }}" class="btn btn-primary btn-lg">✚ New Patient</a>
+    <a href="{{ url_for('lab.add_doctor') }}" class="btn btn-outline btn-lg">✚ New Doctor</a>
+  </div>
+</div>
+
+<!-- Recent alerts (system-wide) -->
+{% if recent_alerts %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">🔔 Recent Risk Alerts</h2>
+    <span class="card-sub">All unacknowledged alerts across all doctors</span>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead><tr><th>Patient</th><th>Doctor</th><th>Visit</th><th>Tier</th><th>Score</th><th>Message</th><th>Date</th><th></th></tr></thead>
+      <tbody>
+        {% for n in recent_alerts %}
+        <tr>
+          <td><strong>{{ n.patient.full_name }}</strong><br/><span class="muted">{{ n.patient.mrn }}</span></td>
+          <td>{{ n.doctor.full_name }}</td>
+          <td>#{{ n.visit.visit_number }}</td>
+          <td><span class="risk-badge" style="background:{% if n.risk_tier=='HIGH' %}#FFEBEE;color:#D32F2F{% else %}#FFF3E0;color:#E65100{% endif %}">{{ n.risk_tier }}</span></td>
+          <td>{{ n.risk_score }}/100</td>
+          <td class="muted" style="max-width:280px;white-space:normal;font-size:.78rem">{{ n.message }}</td>
+          <td class="muted">{{ n.created_at.strftime('%d %b %H:%M') }}</td>
+          <td><a href="{{ url_for('patients.visit_results', patient_id=n.patient_id, visit_id=n.visit_id) }}" class="btn btn-sm btn-outline">View →</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- All patients overview -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">All Patients</h2>
+    <a href="{{ url_for('lab.patients') }}" class="link-muted">Manage all →</a>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead><tr><th>MRN</th><th>Patient</th><th>Age</th><th>Assigned Doctor</th><th>Latest Risk</th><th>Visits</th><th></th></tr></thead>
+      <tbody>
+        {% for p in patients[:10] %}
+        {% set hp = p.latest_heart_prediction %}
+        <tr>
+          <td class="muted">{{ p.mrn }}</td>
+          <td>
+            <a href="{{ url_for('lab.patient_detail', patient_id=p.id) }}"
+               style="font-weight:600;color:var(--primary);text-decoration:none">
+              {{ p.full_name }}
+            </a>
+          </td>
+          <td>{{ p.age or '—' }}</td>
+          <td>{{ p.assigned_doctor.full_name if p.assigned_doctor else '—' }}</td>
+          <td>{% if hp %}<span class="risk-badge" style="background:{{ hp.risk_tier_bg }};color:{{ hp.risk_tier_color }}">{{ hp.risk_tier }}</span>{% else %}<span class="muted">No visits</span>{% endif %}</td>
+          <td>{{ p.visits|length }}</td>
+          <td style="white-space:nowrap">
+            <a href="{{ url_for('lab.patient_detail', patient_id=p.id) }}"
+               class="btn btn-sm btn-outline">Detail →</a>
+            <a href="{{ url_for('predict.new_visit_form', patient_id=p.id) }}"
+               class="btn btn-sm btn-primary">+ Visit</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

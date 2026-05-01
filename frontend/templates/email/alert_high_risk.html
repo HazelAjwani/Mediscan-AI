@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>MediScan AI Risk Alert</title>
+</head>
+<body style="margin:0;padding:0;background:#F4F6F9;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#212121;">
+
+<!-- Wrapper -->
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#F4F6F9;padding:32px 16px;">
+<tr><td align="center">
+
+<!-- Card -->
+<table width="620" cellpadding="0" cellspacing="0"
+       style="background:#ffffff;border-radius:8px;overflow:hidden;
+              box-shadow:0 2px 8px rgba(0,0,0,.08);">
+
+  <!-- ── HEADER BANNER ── -->
+  <tr>
+    <td style="background:{{ tier_color }};padding:0;">
+      <table width="100%" cellpadding="0" cellspacing="0">
+        <tr>
+          <td style="padding:20px 28px;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;
+                        text-transform:uppercase;color:rgba(255,255,255,.8);">
+              MediScan AI · Clinical Decision Support
+            </div>
+            <div style="font-size:22px;font-weight:900;color:#ffffff;margin-top:4px;">
+              {% if prediction.risk_tier == 'HIGH' %}⚠{% else %}◔{% endif %}
+              &nbsp;{{ prediction.risk_tier }} RISK ALERT
+            </div>
+            <div style="font-size:13px;color:rgba(255,255,255,.85);margin-top:4px;">
+              Automated cardiac risk notification
+            </div>
+          </td>
+          <td style="padding:20px 28px;text-align:right;vertical-align:top;">
+            <div style="background:rgba(255,255,255,.15);border-radius:6px;
+                        padding:10px 16px;display:inline-block;">
+              <div style="font-size:36px;font-weight:900;color:#ffffff;line-height:1;">
+                {{ prediction.risk_score }}
+              </div>
+              <div style="font-size:11px;color:rgba(255,255,255,.8);">/100</div>
+              <div style="font-size:10px;font-weight:700;letter-spacing:.5px;
+                          color:rgba(255,255,255,.9);margin-top:2px;">RISK SCORE</div>
+            </div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  {% if test_mode %}
+  <!-- ── TEST MODE BANNER ── -->
+  <tr>
+    <td style="background:#FFF8E1;border-bottom:1px solid #FFD54F;
+               padding:8px 28px;font-size:12px;color:#795548;">
+      🧪 <strong>Test Mode:</strong> This email was redirected from
+      {{ patient.assigned_doctor.full_name if patient.assigned_doctor else 'doctor' }}'s
+      address to this test inbox.
+    </td>
+  </tr>
+  {% endif %}
+
+  <!-- ── GREETING ── -->
+  <tr>
+    <td style="padding:24px 28px 0;">
+      <p style="margin:0;font-size:15px;color:#37474F;">
+        Dear <strong>{{ recipient_name }}</strong>,
+      </p>
+      <p style="margin:10px 0 0;color:#546E7A;line-height:1.6;">
+        A <strong style="color:{{ tier_color }};">{{ prediction.risk_tier }} cardiac risk</strong>
+        has been detected for one of your patients.
+        Immediate review is recommended.
+      </p>
+    </td>
+  </tr>
+
+  <!-- ── PATIENT SUMMARY TABLE ── -->
+  <tr>
+    <td style="padding:20px 28px 0;">
+      <table width="100%" cellpadding="0" cellspacing="0"
+             style="border:1px solid #E0E0E0;border-radius:6px;overflow:hidden;font-size:13px;">
+        <tr style="background:#E8EAF6;">
+          <td colspan="4" style="padding:8px 12px;font-weight:700;color:#1A237E;
+                                  font-size:11px;letter-spacing:.5px;text-transform:uppercase;">
+            Patient Summary
+          </td>
+        </tr>
+        <tr style="background:#FAFAFA;">
+          <td style="padding:8px 12px;color:#546E7A;width:25%;">Patient</td>
+          <td style="padding:8px 12px;font-weight:600;">{{ patient.full_name }}</td>
+          <td style="padding:8px 12px;color:#546E7A;width:20%;">MRN</td>
+          <td style="padding:8px 12px;font-weight:600;font-family:monospace;">{{ patient.mrn }}</td>
+        </tr>
+        <tr>
+          <td style="padding:8px 12px;color:#546E7A;">Age / Sex</td>
+          <td style="padding:8px 12px;font-weight:600;">
+            {{ patient.age or '—' }} yrs / {{ patient.gender or '—' }}
+          </td>
+          <td style="padding:8px 12px;color:#546E7A;">Blood Group</td>
+          <td style="padding:8px 12px;font-weight:600;">{{ patient.blood_group or '—' }}</td>
+        </tr>
+        <tr style="background:#FAFAFA;">
+          <td style="padding:8px 12px;color:#546E7A;">Visit #</td>
+          <td style="padding:8px 12px;font-weight:600;">
+            {{ visit.visit_number }} &nbsp;·&nbsp; {{ visit.visit_date.strftime('%d %b %Y') }}
+          </td>
+          <td style="padding:8px 12px;color:#546E7A;">Recorded by</td>
+          <td style="padding:8px 12px;font-weight:600;">
+            {{ visit.recorded_by.display_name if visit.recorded_by else '—' }}
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:8px 12px;color:#546E7A;">Probability</td>
+          <td style="padding:8px 12px;font-weight:600;">{{ prediction.confidence_pct }}%</td>
+          <td style="padding:8px 12px;color:#546E7A;">Model</td>
+          <td style="padding:8px 12px;">RF + XGBoost + MLP Ensemble</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  <!-- ── RISK SCORE BAR ── -->
+  <tr>
+    <td style="padding:18px 28px 0;">
+      <div style="font-size:12px;font-weight:700;color:#546E7A;
+                  text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px;">
+        Composite Risk Score
+      </div>
+      <div style="background:#EEEEEE;border-radius:999px;height:14px;overflow:hidden;">
+        <div style="background:{{ tier_color }};width:{{ prediction.risk_score }}%;
+                    height:14px;border-radius:999px;"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;
+                  font-size:11px;color:#90A4AE;margin-top:3px;">
+        <span>0</span>
+        <span style="font-weight:700;color:{{ tier_color }};">
+          {{ prediction.risk_score }}/100 — {{ prediction.risk_tier }}
+        </span>
+        <span>100</span>
+      </div>
+    </td>
+  </tr>
+
+  <!-- ── TRIGGERED RULES ── -->
+  {% if triggered %}
+  <tr>
+    <td style="padding:18px 28px 0;">
+      <div style="background:#FFF3E0;border:1px solid #FFCC80;border-radius:6px;padding:14px 16px;">
+        <div style="font-size:12px;font-weight:700;color:#BF360C;
+                    text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">
+          ⚡ {{ triggered|length }} Triggered Clinical Rule{{ 's' if triggered|length != 1 }}
+        </div>
+        {% for rule in triggered %}
+        <div style="padding:4px 0;border-bottom:1px solid #FFE0B2;
+                    font-size:13px;color:#4E342E;line-height:1.4;">
+          {{ loop.index }}. {{ rule }}
+        </div>
+        {% endfor %}
+      </div>
+    </td>
+  </tr>
+  {% endif %}
+
+  <!-- ── TOP SHAP CONTRIBUTORS ── -->
+  {% if top_shap %}
+  <tr>
+    <td style="padding:18px 28px 0;">
+      <div style="font-size:12px;font-weight:700;color:#546E7A;
+                  text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">
+        Top AI Risk Drivers (SHAP)
+      </div>
+      <table width="100%" cellpadding="0" cellspacing="0"
+             style="font-size:13px;border:1px solid #E0E0E0;border-radius:6px;overflow:hidden;">
+        <tr style="background:#E8EAF6;">
+          <td style="padding:6px 10px;font-weight:700;color:#1A237E;width:40%;">Feature</td>
+          <td style="padding:6px 10px;font-weight:700;color:#1A237E;width:25%;">Patient Value</td>
+          <td style="padding:6px 10px;font-weight:700;color:#1A237E;">SHAP Impact</td>
+        </tr>
+        {% for row in top_shap %}
+        {% set pos = row.shap_value > 0 %}
+        <tr style="background:{% if loop.index % 2 == 0 %}#FAFAFA{% else %}#ffffff{% endif %};">
+          <td style="padding:7px 10px;font-weight:600;">{{ row.label }}</td>
+          <td style="padding:7px 10px;color:#546E7A;">{{ row.value }}</td>
+          <td style="padding:7px 10px;">
+            <span style="color:{% if pos %}#C62828{% else %}#1565C0{% endif %};font-weight:700;">
+              {{ '%+.3f' % row.shap_value }}
+            </span>
+            <span style="font-size:10px;color:#90A4AE;margin-left:4px;">
+              {% if pos %}↑ increases risk{% else %}↓ decreases risk{% endif %}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+    </td>
+  </tr>
+  {% endif %}
+
+  <!-- ── PATIENT HISTORY CONTEXT ── -->
+  {% if patient.history and patient.history.summary_tags %}
+  <tr>
+    <td style="padding:18px 28px 0;">
+      <div style="background:#F3E5F5;border:1px solid #CE93D8;border-radius:6px;padding:12px 14px;">
+        <div style="font-size:12px;font-weight:700;color:#6A1B9A;
+                    text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">
+          🗂 Clinical Background
+        </div>
+        <div>
+          {% for tag in patient.history.summary_tags %}
+          <span style="display:inline-block;padding:2px 10px;border-radius:999px;
+                        margin:2px 3px 2px 0;font-size:12px;font-weight:600;
+                        background:{{ tag.bg }};color:{{ tag.color }};">
+            {{ tag.label }}
+          </span>
+          {% endfor %}
+        </div>
+        {% if patient.history.notes %}
+        <div style="margin-top:8px;padding:8px 10px;background:rgba(255,255,255,.7);
+                    border-radius:4px;font-size:12px;color:#4A148C;line-height:1.5;">
+          📝 {{ patient.history.notes[:200] }}{% if patient.history.notes|length > 200 %}…{% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </td>
+  </tr>
+  {% endif %}
+
+  <!-- ── CTA BUTTON ── -->
+  <tr>
+    <td style="padding:28px 28px 0;text-align:center;">
+      <a href="{{ visit_url }}"
+         style="display:inline-block;background:{{ tier_color }};color:#ffffff;
+                font-weight:700;font-size:14px;padding:14px 32px;border-radius:6px;
+                text-decoration:none;letter-spacing:.3px;">
+        🔬 &nbsp; View Full Results &amp; AI Recommendations
+      </a>
+      <div style="margin-top:10px;font-size:11px;color:#90A4AE;">
+        Or copy this link: <span style="color:#546E7A;">{{ visit_url }}</span>
+      </div>
+    </td>
+  </tr>
+
+  <!-- ── FOOTER DISCLAIMER ── -->
+  <tr>
+    <td style="padding:24px 28px 28px;">
+      <hr style="border:none;border-top:1px solid #E0E0E0;margin:0 0 16px;"/>
+      <div style="font-size:11px;color:#90A4AE;line-height:1.6;">
+        <strong style="color:#B0BEC5;">⚠ IMPORTANT:</strong>
+        This alert was generated automatically by the
+        <strong>MediScan AI Clinical Decision Support System</strong>.
+        It is intended to <em>support</em>, not replace, clinical judgement.
+        All treatment decisions must be made by a qualified healthcare professional.
+        This message is strictly confidential and intended solely for
+        {{ recipient_name }}.
+        <br/><br/>
+        Generated: {{ generated_at.strftime('%d %b %Y at %H:%M UTC') }}
+        &nbsp;·&nbsp; Do not reply to this email.
+      </div>
+    </td>
+  </tr>
+
+</table>
+<!-- /Card -->
+
+</td></tr></table>
+<!-- /Wrapper -->
+
+</body>
+</html>

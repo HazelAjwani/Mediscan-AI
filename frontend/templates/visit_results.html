@@ -1,0 +1,460 @@
+{% extends "base.html" %}
+{% block title %}Visit #{{ visit.visit_number }} — {{ patient.full_name }}{% endblock %}
+{% block breadcrumb %}
+  <span class="breadcrumb-link" onclick="history.back()" style="cursor:pointer">← Back</span>
+  <span class="breadcrumb-sep">›</span>
+  <span class="breadcrumb">{{ patient.full_name }} — Visit #{{ visit.visit_number }}</span>
+{% endblock %}
+
+{% block content %}
+
+<!-- Patient + visit header -->
+<div class="results-header">
+  <div class="patient-avatar">{{ patient.full_name[0]|upper }}</div>
+  <div class="patient-meta">
+    <h1 class="patient-name">{{ patient.full_name }}</h1>
+    <div class="patient-sub">
+      {{ patient.mrn }} · Age {{ patient.age or '—' }} ·
+      Visit #{{ visit.visit_number }} · {{ visit.visit_date.strftime('%d %b %Y') }}
+      {% if visit.recorded_by %} · Recorded by {{ visit.recorded_by.display_name }}{% endif %}
+    </div>
+  </div>
+  <div style="display:flex;gap:.6rem;align-items:center">
+    <a href="{{ url_for('report.download_pdf', patient_id=patient.id, visit_id=visit.id) }}"
+       class="btn btn-outline btn-pdf"
+       title="Download PDF Clinical Report for this visit">
+      📄 PDF Report
+    </a>
+    {% if current_user.role in ['lab_staff', 'doctor'] %}
+    <a href="{{ url_for('predict.new_visit_form', patient_id=patient.id) }}" class="btn btn-primary">
+      ✚ New Visit
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Alert banners -->
+{% if heart_pred and heart_pred.risk_tier == 'HIGH' %}
+<div class="alert-banner alert-high"><span class="alert-icon">⚠</span>
+  <div><strong>HIGH RISK — Immediate Clinical Review Required</strong><br/>{{ heart_pred.risk_tier_label }}</div>
+</div>
+{% elif heart_pred and heart_pred.risk_tier == 'MONITOR' %}
+<div class="alert-banner alert-monitor"><span class="alert-icon">◔</span>
+  <div><strong>MONITOR — Follow-up Recommended</strong><br/>{{ heart_pred.risk_tier_label }}</div>
+</div>
+{% endif %}
+
+{% if pneumo_pred and pneumo_pred.risk_tier == 'HIGH' %}
+<div class="alert-banner alert-high"><span class="alert-icon">⚠</span>
+  <div><strong>PNEUMONIA ALERT — {{ pneumo_pred.predicted_class }}</strong><br/>{{ pneumo_pred.risk_tier_label }}</div>
+</div>
+{% endif %}
+
+<!-- Gauges row -->
+<div class="gauge-row">
+
+  {% if heart_pred %}
+  <div class="card gauge-card">
+    <div class="card-header"><h2 class="card-title">🫀 Cardiac Risk Score</h2></div>
+    <div class="gauge-wrap">
+      <svg class="gauge-svg" viewBox="0 0 200 120">
+        <path d="M 20 110 A 90 90 0 0 1 180 110" stroke="#E2E8F0" stroke-width="16" fill="none" stroke-linecap="round"/>
+        <path d="M 20 110 A 90 90 0 0 1 80 24" stroke="#2E7D32" stroke-width="16" fill="none" stroke-linecap="round" opacity=".35"/>
+        <path d="M 80 24 A 90 90 0 0 1 138 33" stroke="#E65100" stroke-width="16" fill="none" stroke-linecap="round" opacity=".35"/>
+        <path d="M 138 33 A 90 90 0 0 1 180 110" stroke="#D32F2F" stroke-width="16" fill="none" stroke-linecap="round" opacity=".35"/>
+        <path class="gauge-fill" d="M 20 110 A 90 90 0 0 1 180 110" fill="none"
+              stroke="{{ heart_pred.risk_tier_color }}" stroke-width="16" stroke-linecap="round"
+              stroke-dasharray="283" stroke-dashoffset="{{ 283 - (283 * heart_pred.risk_score / 100)|int }}"/>
+        <text x="100" y="94" text-anchor="middle" font-size="30" font-weight="700"
+              fill="{{ heart_pred.risk_tier_color }}">{{ heart_pred.risk_score }}</text>
+        <text x="100" y="112" text-anchor="middle" font-size="10" fill="#64748B">/ 100</text>
+      </svg>
+    </div>
+    <div class="gauge-label" style="color:{{ heart_pred.risk_tier_color }}">{{ heart_pred.risk_tier }}</div>
+    <div class="gauge-conf">Model confidence: <strong>{{ heart_pred.confidence_pct }}%</strong> · {{ heart_pred.predicted_class }}</div>
+    {% if heart_pred.triggered_rules %}
+    <div class="triggered-rules">
+      <div class="rules-title">Triggered Clinical Rules</div>
+      {% for r in heart_pred.triggered_rules %}<div class="rule-chip">⚡ {{ r }}</div>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if pneumo_pred %}
+  <div class="card gauge-card">
+    <div class="card-header"><h2 class="card-title">🫁 Pneumonia Risk Score</h2></div>
+    <div class="gauge-wrap">
+      <svg class="gauge-svg" viewBox="0 0 200 120">
+        <path d="M 20 110 A 90 90 0 0 1 180 110" stroke="#E2E8F0" stroke-width="16" fill="none" stroke-linecap="round"/>
+        <path class="gauge-fill" d="M 20 110 A 90 90 0 0 1 180 110" fill="none"
+              stroke="{{ pneumo_pred.risk_tier_color }}" stroke-width="16" stroke-linecap="round"
+              stroke-dasharray="283" stroke-dashoffset="{{ 283 - (283 * pneumo_pred.risk_score / 100)|int }}"/>
+        <text x="100" y="94" text-anchor="middle" font-size="30" font-weight="700"
+              fill="{{ pneumo_pred.risk_tier_color }}">{{ pneumo_pred.risk_score }}</text>
+        <text x="100" y="112" text-anchor="middle" font-size="10" fill="#64748B">/ 100</text>
+      </svg>
+    </div>
+    <div class="gauge-label" style="color:{{ pneumo_pred.risk_tier_color }}">{{ pneumo_pred.risk_tier }}</div>
+    <div class="gauge-conf">Prediction: <strong>{{ pneumo_pred.predicted_class }}</strong> · {{ pneumo_pred.confidence_pct }}%</div>
+  </div>
+  {% endif %}
+
+  <!-- Clinical features summary -->
+  {% if visit.clinical_input %}{% set ci = visit.clinical_input %}
+  <div class="card gauge-card">
+    <div class="card-header"><h2 class="card-title">📋 Clinical Parameters</h2></div>
+    <div class="features-table">
+      <div class="feat-row"><span class="feat-name">Age</span><span class="feat-val">{{ ci.age|int }}</span></div>
+      <div class="feat-row"><span class="feat-name">Sex</span><span class="feat-val">{{ 'Male' if ci.sex==1 else 'Female' }}</span></div>
+      <div class="feat-row"><span class="feat-name">Chest Pain</span><span class="feat-val">{{ ci.cp|int }}</span></div>
+      <div class="feat-row"><span class="feat-name">Resting BP</span><span class="feat-val">{{ ci.trestbps|int }} mmHg</span></div>
+      <div class="feat-row"><span class="feat-name">Cholesterol</span><span class="feat-val">{{ ci.chol|int }} mg/dl</span></div>
+      <div class="feat-row"><span class="feat-name">Max Heart Rate</span><span class="feat-val">{{ ci.thalach|int }} bpm</span></div>
+      <div class="feat-row"><span class="feat-name">Exercise Angina</span><span class="feat-val">{{ 'Yes' if ci.exang==1 else 'No' }}</span></div>
+      <div class="feat-row"><span class="feat-name">ST Depression</span><span class="feat-val">{{ ci.oldpeak }}</span></div>
+      <div class="feat-row"><span class="feat-name">Major Vessels</span><span class="feat-val">{{ ci.ca|int }}</span></div>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+
+<!-- ── Clinical Context (patient history) ────────────────────────────────── -->
+{% if patient.history and patient.history.summary_tags %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">🗂 Clinical Context</h2>
+    <span class="card-sub">Persistent patient history — factored into recommendations below</span>
+    {% if current_user.role in ['lab_staff', 'doctor'] %}
+    <a href="{{ url_for('history.edit_history', patient_id=patient.id, next=request.url) }}"
+       class="btn btn-sm btn-outline">✏ Edit History</a>
+    {% endif %}
+  </div>
+  <div class="context-card">
+    <div class="context-tags">
+      {% for tag in patient.history.summary_tags %}
+      <span class="context-tag" style="background:{{ tag.bg }};color:{{ tag.color }}">
+        {{ tag.label }}
+      </span>
+      {% endfor %}
+      {% if patient.history.bmi %}
+      <span class="context-tag" style="background:#EFEBE9;color:#5D4037">
+        BMI {{ '%.1f'|format(patient.history.bmi) }}
+      </span>
+      {% endif %}
+      {% if patient.history.exercise_frequency %}
+      <span class="context-tag" style="background:#E8F5E9;color:#2E7D32">
+        {{ patient.history.exercise_frequency|capitalize }} activity
+      </span>
+      {% endif %}
+    </div>
+    {% if patient.history.notes %}
+    <div class="context-notes">
+      <div class="context-notes-label">📝 Clinician Notes</div>
+      {{ patient.history.notes }}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% elif current_user.role in ['lab_staff', 'doctor'] %}
+<div class="card" style="border-style:dashed">
+  <div style="padding:.85rem 1.25rem;display:flex;align-items:center;justify-content:space-between">
+    <div>
+      <div style="font-size:.85rem;font-weight:600;color:var(--text-muted)">No clinical history recorded</div>
+      <div style="font-size:.78rem;color:var(--text-muted);margin-top:.2rem">
+        Adding smoking, family history, diabetes etc. will personalise the AI recommendations below.
+      </div>
+    </div>
+    <a href="{{ url_for('history.edit_history', patient_id=patient.id, next=request.url) }}"
+       class="btn btn-primary btn-sm">✚ Add History</a>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Clinical Recommendations ───────────────────────────────────────────── -->
+{% if cardiac_rec %}
+<div class="card rec-card">
+  <div class="card-header" style="background:{{ cardiac_rec.urgency_color }}15;border-bottom-color:{{ cardiac_rec.urgency_color }}40">
+    <div>
+      <h2 class="card-title" style="color:{{ cardiac_rec.urgency_color }}">
+        🩺 Clinical Recommendations — Cardiac
+      </h2>
+      <div class="card-sub">
+        <span class="risk-badge" style="background:{{ cardiac_rec.urgency_color }}20;color:{{ cardiac_rec.urgency_color }}">
+          {{ cardiac_rec.urgency_label }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Risk explanation -->
+  <div class="rec-explanation">
+    <div class="rec-section-label">Why is this patient at risk?</div>
+    <p class="rec-text">{{ cardiac_rec.risk_explanation }}</p>
+  </div>
+
+  <div class="rec-grid">
+
+    <!-- Immediate actions -->
+    {% if cardiac_rec.immediate_actions %}
+    <div class="rec-panel">
+      <div class="rec-panel-header" style="color:#C62828">⚡ Immediate Actions</div>
+      <ol class="rec-list rec-list-ordered">
+        {% for action in cardiac_rec.immediate_actions %}
+        <li>{{ action }}</li>
+        {% endfor %}
+      </ol>
+    </div>
+    {% endif %}
+
+    <!-- Recommended tests -->
+    {% if cardiac_rec.recommended_tests %}
+    <div class="rec-panel">
+      <div class="rec-panel-header" style="color:#1565C0">🔬 Recommended Investigations</div>
+      <ul class="rec-list">
+        {% for test in cardiac_rec.recommended_tests %}
+        <li>{{ test }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <!-- Medications -->
+    {% if cardiac_rec.medication_hints %}
+    <div class="rec-panel">
+      <div class="rec-panel-header" style="color:#6A1B9A">💊 Medication Considerations</div>
+      <ul class="rec-list">
+        {% for med in cardiac_rec.medication_hints %}
+        <li class="{{ 'rec-disclaimer' if '⚠' in med }}">{{ med }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <!-- Lifestyle -->
+    {% if cardiac_rec.lifestyle_advice %}
+    <div class="rec-panel">
+      <div class="rec-panel-header" style="color:#2E7D32">🏃 Lifestyle Modifications</div>
+      <ul class="rec-list">
+        {% for tip in cardiac_rec.lifestyle_advice %}
+        <li>{{ tip }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+  </div><!-- /rec-grid -->
+
+  <!-- Follow-up -->
+  <div class="rec-followup">
+    <span class="rec-followup-icon">📅</span>
+    <div><strong>Follow-up:</strong> {{ cardiac_rec.follow_up }}</div>
+  </div>
+</div>
+{% endif %}
+
+{% if pneumo_rec %}
+<div class="card rec-card">
+  <div class="card-header" style="background:{{ pneumo_rec.urgency_color }}15;border-bottom-color:{{ pneumo_rec.urgency_color }}40">
+    <h2 class="card-title" style="color:{{ pneumo_rec.urgency_color }}">
+      🫁 Clinical Recommendations — Pneumonia
+    </h2>
+  </div>
+  <div class="rec-explanation">
+    <p class="rec-text">{{ pneumo_rec.risk_explanation }}</p>
+  </div>
+  <div class="rec-grid">
+    {% if pneumo_rec.immediate_actions %}
+    <div class="rec-panel">
+      <div class="rec-panel-header" style="color:#C62828">⚡ Immediate Actions</div>
+      <ol class="rec-list rec-list-ordered">{% for a in pneumo_rec.immediate_actions %}<li>{{ a }}</li>{% endfor %}</ol>
+    </div>
+    {% endif %}
+    {% if pneumo_rec.recommended_tests %}
+    <div class="rec-panel">
+      <div class="rec-panel-header" style="color:#1565C0">🔬 Investigations</div>
+      <ul class="rec-list">{% for t in pneumo_rec.recommended_tests %}<li>{{ t }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% if pneumo_rec.medication_hints %}
+    <div class="rec-panel">
+      <div class="rec-panel-header" style="color:#6A1B9A">💊 Medications</div>
+      <ul class="rec-list">{% for m in pneumo_rec.medication_hints %}<li class="{{ 'rec-disclaimer' if '⚠' in m }}">{{ m }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% if pneumo_rec.lifestyle_advice %}
+    <div class="rec-panel">
+      <div class="rec-panel-header" style="color:#2E7D32">🛡 Prevention</div>
+      <ul class="rec-list">{% for l in pneumo_rec.lifestyle_advice %}<li>{{ l }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </div>
+  <div class="rec-followup">
+    <span class="rec-followup-icon">📅</span>
+    <div><strong>Follow-up:</strong> {{ pneumo_rec.follow_up }}</div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Risk trend (if multiple visits) -->
+{% set trend = patient.risk_trend %}
+{% if trend|length > 1 %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">📈 Risk Trend Across Visits</h2>
+    <span class="card-sub">Current visit highlighted</span>
+  </div>
+  <div style="padding:1rem 1.5rem;position:relative;height:180px">
+    <canvas id="trendChart"></canvas>
+  </div>
+</div>
+{% endif %}
+
+<!-- SHAP -->
+{% if heart_exp and (heart_exp.shap_waterfall_b64 or shap_chart_data) %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">🔍 SHAP Explanations</h2>
+    <span class="card-sub">SHapley Additive exPlanations — feature contributions to this prediction</span>
+  </div>
+  <div class="explain-grid">
+    {% if heart_exp.shap_waterfall_b64 %}
+    <div class="explain-panel">
+      <div class="explain-title">Patient Waterfall Plot</div>
+      <img src="data:image/png;base64,{{ heart_exp.shap_waterfall_b64 }}" alt="SHAP Waterfall" class="explain-img"/>
+    </div>
+    {% endif %}
+    {% if shap_chart_data %}
+    <div class="explain-panel">
+      <div class="explain-title">Top Feature Contributions</div>
+      <canvas id="shapChart" height="300"></canvas>
+    </div>
+    {% endif %}
+  </div>
+  {% if global_shap_b64 %}
+  <div class="explain-panel" style="margin:0 1.25rem 1.25rem">
+    <div class="explain-title">Global Feature Importance (test set)</div>
+    <img src="data:image/png;base64,{{ global_shap_b64 }}" alt="Global SHAP" class="explain-img explain-img-wide"/>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- LIME -->
+{% if heart_exp and (heart_exp.lime_b64 or lime_chart_data) %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">🔬 LIME Explanation</h2>
+    <span class="card-sub">Local Interpretable Model-Agnostic Explanations</span>
+  </div>
+  <div class="explain-grid">
+    {% if heart_exp.lime_b64 %}
+    <div class="explain-panel">
+      <div class="explain-title">Local Surrogate</div>
+      <img src="data:image/png;base64,{{ heart_exp.lime_b64 }}" alt="LIME" class="explain-img"/>
+    </div>
+    {% endif %}
+    {% if lime_chart_data %}
+    <div class="explain-panel">
+      <div class="explain-title">Feature Weights</div>
+      <canvas id="limeChart" height="300"></canvas>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Grad-CAM -->
+{% if pneumo_pred and pneumo_exp %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">🩻 Chest X-Ray — ResNet-18 + Grad-CAM</h2>
+  </div>
+  <div class="xray-results">
+    {% if pneumo_exp.xray_b64 %}
+    <div class="xray-panel">
+      <div class="explain-title">Original X-Ray</div>
+      <img src="data:image/png;base64,{{ pneumo_exp.xray_b64 }}" alt="X-ray" class="xray-img"/>
+    </div>
+    {% endif %}
+    {% if pneumo_exp.gradcam_b64 %}
+    <div class="xray-panel">
+      <div class="explain-title">Grad-CAM Overlay</div>
+      <img src="data:image/png;base64,{{ pneumo_exp.gradcam_b64 }}" alt="Grad-CAM" class="xray-img"/>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="results-footer">
+  <button onclick="history.back()" class="btn btn-outline">← Back</button>
+  {% if current_user.role in ['lab_staff', 'doctor'] %}
+  <a href="{{ url_for('predict.new_visit_form', patient_id=patient.id) }}" class="btn btn-primary">✚ New Visit</a>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const SHAP_DATA = {{ shap_chart_data | tojson }};
+const LIME_DATA = {{ lime_chart_data | tojson }};
+const TREND     = {{ risk_trend }};
+
+function buildHorizBar(id, data, title) {
+  if (!data || !data.length) return;
+  const el = document.getElementById(id);
+  if (!el) return;
+  new Chart(el.getContext('2d'), {
+    type: 'bar',
+    data: { labels: data.map(d => d.label),
+            datasets: [{ label: title, data: data.map(d => d.value),
+                         backgroundColor: data.map(d => d.color + 'CC'),
+                         borderColor: data.map(d => d.color), borderWidth: 1 }] },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+               plugins: { legend: { display: false } },
+               scales: { x: { grid: { color: '#E2E8F0' } }, y: { ticks: { font: { size: 11 } } } } }
+  });
+}
+buildHorizBar('shapChart', SHAP_DATA, 'SHAP');
+buildHorizBar('limeChart', LIME_DATA, 'LIME');
+
+// Trend chart
+if (TREND && TREND.length > 1) {
+  const tCtx = document.getElementById('trendChart');
+  if (tCtx) {
+    new Chart(tCtx.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: TREND.map(t => `Visit ${t.visit_number} (${t.date})`),
+        datasets: [{
+          label: 'Risk Score',
+          data: TREND.map(t => t.score),
+          borderColor: '#1565C0',
+          backgroundColor: 'rgba(21,101,192,.08)',
+          borderWidth: 2.5,
+          pointBackgroundColor: TREND.map(t => t.color),
+          pointRadius: 6, fill: true, tension: 0.35,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { min:0, max:100, ticks: { callback: v => v+'/100' } } },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+}
+
+// Gauge animations
+document.querySelectorAll('.gauge-fill').forEach(el => {
+  const target = el.getAttribute('stroke-dashoffset');
+  el.style.strokeDashoffset = '283';
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.style.strokeDashoffset = target;
+  }));
+});
+</script>
+{% endblock %}

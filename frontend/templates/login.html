@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — MediScan AI</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}" />
+</head>
+<body class="login-body">
+
+<div class="login-split">
+
+  <!-- Left branding panel -->
+  <div class="login-brand">
+    <div class="brand-hero">
+      <div class="hero-icon">⚕</div>
+      <h1 class="hero-title">MediScan AI</h1>
+      <p class="hero-sub">Intelligent Clinical Decision Support System</p>
+    </div>
+    <div class="hero-features">
+      <div class="hf-item"><span class="hf-icon">🫀</span> Cardiac risk prediction</div>
+      <div class="hf-item"><span class="hf-icon">🫁</span> Pneumonia detection (ResNet-18)</div>
+      <div class="hf-item"><span class="hf-icon">🔍</span> SHAP + LIME explainability</div>
+      <div class="hf-item"><span class="hf-icon">📈</span> Longitudinal risk trend tracking</div>
+    </div>
+    <div class="hero-disclaimer">
+      For clinical decision support only. Clinician retains full diagnostic authority.
+    </div>
+  </div>
+
+  <!-- Right login form -->
+  <div class="login-form-panel">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="login-logo">⚕</div>
+        <h2 class="login-title">Sign In</h2>
+        <p class="login-sub">Enter your credentials to access the platform.</p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="flash flash-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('auth.login') }}">
+        <div class="login-field">
+          <label class="login-label">Username or Email</label>
+          <input type="text" name="identifier" class="login-input"
+                 placeholder="e.g. dr.schen or j.doe"
+                 autofocus required />
+        </div>
+        <div class="login-field">
+          <label class="login-label">Password</label>
+          <input type="password" name="password" class="login-input"
+                 placeholder="••••••••" required />
+        </div>
+        <div class="login-check">
+          <label class="check-label">
+            <input type="checkbox" name="remember" /> Remember me
+          </label>
+        </div>
+        <button type="submit" class="login-btn">Sign In →</button>
+      </form>
+
+      <!-- Demo credentials hint -->
+      <div class="demo-hint">
+        <div class="demo-hint-title">Demo Accounts</div>
+        <div class="demo-grid">
+          <div class="demo-item">
+            <span class="demo-role lab">Lab</span>
+            <code>labstaff</code> / <code>lab@mediscan</code>
+          </div>
+          <div class="demo-item">
+            <span class="demo-role doc">Doctor</span>
+            <code>dr.schen</code> / <code>MediDoc@1</code>
+          </div>
+          <div class="demo-item">
+            <span class="demo-role pat">Patient</span>
+            <code>j.doe</code> / <code>Patient@1</code>
+          </div>
+        </div>
+      </div>
+
+      <div class="login-footer">
+        <a href="{{ url_for('auth.change_password') }}">Change password</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

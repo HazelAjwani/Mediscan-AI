@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Doctors{% endblock %}
+{% block breadcrumb %}
+  <a href="{{ url_for('lab.dashboard') }}" class="breadcrumb-link">Lab Dashboard</a>
+  <span class="breadcrumb-sep">›</span>
+  <span class="breadcrumb">Doctors</span>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Registered Doctors</h2>
+    <a href="{{ url_for('lab.add_doctor') }}" class="btn btn-primary btn-sm">✚ Add Doctor</a>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead><tr><th>Username</th><th>Full Name</th><th>Specialization</th><th>Department</th><th>License</th><th>Patients</th><th>Unread Alerts</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for d in doctors %}
+        <tr>
+          <td><code style="font-size:.8rem">{{ d.user.username }}</code></td>
+          <td><strong>{{ d.full_name }}</strong></td>
+          <td>{{ d.specialization }}</td>
+          <td>{{ d.department }}</td>
+          <td class="muted">{{ d.license_number or '—' }}</td>
+          <td>{{ d.patients|length }}</td>
+          <td>
+            {% if d.unread_count > 0 %}
+            <span class="risk-badge" style="background:#FFEBEE;color:#D32F2F">{{ d.unread_count }}</span>
+            {% else %}<span class="muted">0</span>{% endif %}
+          </td>
+          <td>
+            <span class="risk-badge" style="background:{% if d.user.is_active %}#E8F5E9;color:#2E7D32{% else %}#F5F5F5;color:#9E9E9E{% endif %}">
+              {{ 'Active' if d.user.is_active else 'Inactive' }}
+            </span>
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('lab.toggle_doctor', doctor_id=d.id) }}" style="display:inline">
+              <button type="submit" class="btn btn-sm btn-outline">
+                {{ 'Deactivate' if d.user.is_active else 'Activate' }}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

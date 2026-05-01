@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}MediScan AI{% endblock %} — Clinical Decision Support</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ── Sidebar ──────────────────────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <span class="brand-icon">⚕</span>
+    <div>
+      <div class="brand-name">MediScan AI</div>
+      <div class="brand-sub">Clinical Decision Support</div>
+    </div>
+  </div>
+
+  <!-- Role-aware navigation -->
+  <nav class="sidebar-nav">
+
+    {% if current_user.role == 'lab_staff' %}
+      <div class="nav-section">Lab Staff</div>
+      <a href="{{ url_for('lab.dashboard') }}"
+         class="nav-item {% if request.endpoint == 'lab.dashboard' %}active{% endif %}">
+        <span class="nav-icon">◉</span> Dashboard
+      </a>
+      <a href="{{ url_for('lab.patients') }}"
+         class="nav-item {% if 'lab.patient' in request.endpoint %}active{% endif %}">
+        <span class="nav-icon">👥</span> Patients
+      </a>
+      <a href="{{ url_for('lab.add_patient') }}"
+         class="nav-item {% if request.endpoint == 'lab.add_patient' %}active{% endif %}">
+        <span class="nav-icon">✚</span> Register Patient
+      </a>
+      <a href="{{ url_for('lab.doctors') }}"
+         class="nav-item {% if 'lab.doctor' in request.endpoint %}active{% endif %}">
+        <span class="nav-icon">🩺</span> Doctors
+      </a>
+      <a href="{{ url_for('lab.add_doctor') }}"
+         class="nav-item {% if request.endpoint == 'lab.add_doctor' %}active{% endif %}">
+        <span class="nav-icon">✚</span> Add Doctor
+      </a>
+
+    {% elif current_user.role == 'doctor' %}
+      <div class="nav-section">
+        Dr. {{ current_user.doctor_profile.full_name.split()[-1] if current_user.doctor_profile else '' }}
+      </div>
+      <a href="{{ url_for('doctor.dashboard') }}"
+         class="nav-item {% if request.endpoint == 'doctor.dashboard' %}active{% endif %}">
+        <span class="nav-icon">◉</span> My Dashboard
+      </a>
+      {% if notif_count > 0 %}
+      <a href="{{ url_for('doctor.dashboard') }}#alerts"
+         class="nav-item nav-alert">
+        <span class="nav-icon">🔔</span> Alerts
+        <span class="notif-badge">{{ notif_count }}</span>
+      </a>
+      {% endif %}
+
+    {% elif current_user.role == 'patient' %}
+      <div class="nav-section">Patient Portal</div>
+      <a href="{{ url_for('portal.timeline') }}"
+         class="nav-item {% if request.endpoint == 'portal.timeline' %}active{% endif %}">
+        <span class="nav-icon">📋</span> My Records
+      </a>
+    {% endif %}
+
+  </nav>
+
+  <!-- User info + logout -->
+  <div class="sidebar-footer">
+    <div class="sidebar-user">
+      <div class="user-avatar">{{ current_user.display_name[0]|upper }}</div>
+      <div class="user-info">
+        <div class="user-name">{{ current_user.display_name }}</div>
+        <div class="user-role">{{ current_user.role_label }}</div>
+      </div>
+    </div>
+    <div class="sidebar-actions">
+      <a href="{{ url_for('auth.change_password') }}" class="sidebar-link">Change password</a>
+      <a href="{{ url_for('auth.logout') }}" class="sidebar-link sidebar-logout">Sign out</a>
+    </div>
+    <div class="sidebar-disclaimer">
+      For clinical decision support only.<br/>
+      Clinician retains full authority.
+    </div>
+  </div>
+</aside>
+
+<!-- ── Main content ──────────────────────────────────────────────────────────── -->
+<main class="main-content">
+
+  <header class="topbar">
+    <div class="topbar-left">
+      {% block breadcrumb %}<span class="breadcrumb">Dashboard</span>{% endblock %}
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-stats">
+        {% if current_user.role == 'patient' %}
+          <span class="stat-chip total">{{ nav_total }} visit{{ 's' if nav_total != 1 }}</span>
+          <span class="stat-chip high">{{ nav_high }} high risk</span>
+          <span class="stat-chip monitor">{{ nav_monitor }} monitor</span>
+        {% elif current_user.role == 'doctor' %}
+          <span class="stat-chip total">{{ nav_total }} my patient{{ 's' if nav_total != 1 }}</span>
+          <span class="stat-chip high">{{ nav_high }} high risk</span>
+          {% if notif_count > 0 %}
+          <a href="{{ url_for('doctor.dashboard') }}#alerts"
+             class="stat-chip monitor">🔔 {{ notif_count }} alert{{ 's' if notif_count != 1 }}</a>
+          {% else %}
+          <span class="stat-chip monitor">{{ nav_monitor }} monitor</span>
+          {% endif %}
+        {% else %}
+          <span class="stat-chip total">{{ nav_total }} patients</span>
+          <span class="stat-chip high">{{ nav_high }} high risk</span>
+          <span class="stat-chip monitor">{{ nav_monitor }} monitor</span>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="flash flash-{{ category }}">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <div class="page-content">
+    {% block content %}{% endblock %}
+  </div>
+
+</main>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

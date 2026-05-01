@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard{% endblock %}
+{% block breadcrumb %}<span class="breadcrumb">My Dashboard</span>{% endblock %}
+
+{% block content %}
+<div class="results-header" style="margin-bottom:1rem">
+  <div class="patient-avatar">{{ doctor.full_name[0] if doctor else 'D' }}</div>
+  <div class="patient-meta">
+    <h1 class="patient-name">{{ doctor.full_name }}</h1>
+    <div class="patient-sub">{{ doctor.specialization }} · {{ doctor.department }}</div>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+  <div class="stat-card">
+    <div class="stat-icon blue">👥</div>
+    <div class="stat-info"><div class="stat-value">{{ patients|length }}</div><div class="stat-label">My Patients</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon red">🔔</div>
+    <div class="stat-info"><div class="stat-value" style="color:#D32F2F">{{ unread_alerts|length }}</div><div class="stat-label">Unread Alerts</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon orange">⚠</div>
+    <div class="stat-info">
+      <div class="stat-value" style="color:#E65100">
+        {{ patients | selectattr('latest_heart_prediction') | selectattr('latest_heart_prediction.risk_tier', 'in', ['HIGH','MONITOR']) | list | length }}
+      </div>
+      <div class="stat-label">High / Monitor Patients</div>
+    </div>
+  </div>
+</div>
+
+<!-- Unread alerts -->
+{% if unread_alerts %}
+<div class="card" id="alerts">
+  <div class="card-header">
+    <h2 class="card-title">🔔 Unread Alerts ({{ unread_alerts|length }})</h2>
+    <form method="POST" action="{{ url_for('doctor.mark_all_read') }}" style="display:inline">
+      <button type="submit" class="btn btn-sm btn-outline">Mark all read</button>
+    </form>
+  </div>
+  {% for n in unread_alerts %}
+  <div class="alert-banner {{ 'alert-high' if n.risk_tier == 'HIGH' else 'alert-monitor' }}" style="margin:.5rem 1rem;border-radius:8px">
+    <span class="alert-icon">{{ '⚠' if n.risk_tier == 'HIGH' else '◔' }}</span>
+    <div style="flex:1">
+      <strong>{{ n.patient.full_name }}</strong> ({{ n.patient.mrn }}) — Visit #{{ n.visit.visit_number }}<br/>
+      <span style="font-size:.82rem">{{ n.message }}</span><br/>
+      <span style="font-size:.75rem;opacity:.7">{{ n.created_at.strftime('%d %b %Y, %H:%M') }}</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:.4rem;align-items:flex-end">
+      <a href="{{ url_for('patients.visit_results', patient_id=n.patient_id, visit_id=n.visit_id) }}" class="btn btn-sm btn-outline">View Results →</a>
+      <form method="POST" action="{{ url_for('doctor.mark_read', notif_id=n.id) }}" style="margin:0">
+        <button type="submit" class="btn btn-sm" style="background:transparent;border:none;color:inherit;cursor:pointer;font-size:.75rem">✓ Mark read</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- My patients table -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">My Patients</h2>
+  </div>
+  {% if patients %}
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead><tr><th>MRN</th><th>Name</th><th>Age</th><th>Latest Risk</th><th>Trend</th><th>Visits</th><th></th></tr></thead>
+      <tbody>
+        {% for p in patients %}
+        {% set hp = p.latest_heart_prediction %}
+        <tr>
+          <td class="muted">{{ p.mrn }}</td>
+          <td><strong>{{ p.full_name }}</strong></td>
+          <td>{{ p.age or '—' }}</td>
+          <td>
+            {% if hp %}
+            <span class="risk-badge" style="background:{{ hp.risk_tier_bg }};color:{{ hp.risk_tier_color }}">{{ hp.risk_tier }}</span>
+            <span class="muted" style="margin-left:.4rem">{{ hp.risk_score }}/100</span>
+            {% else %}<span class="muted">No visits</span>{% endif %}
+          </td>
+          <td>
+            {% set trend = p.risk_trend %}
+            {% if trend|length > 1 %}
+            <canvas id="spark-{{ p.id }}" width="80" height="30" class="sparkline"
+                    data-scores="{{ trend|map(attribute='score')|list|tojson }}"></canvas>
+            {% else %}
+            <span class="muted">—</span>
+            {% endif %}
+          </td>
+          <td>{{ p.visits|length }}</td>
+          <td>
+            <a href="{{ url_for('doctor.patient_detail', patient_id=p.id) }}" class="btn btn-sm btn-outline">Detail →</a>
+            <a href="{{ url_for('history.edit_history', patient_id=p.id) }}" class="btn btn-sm btn-outline" title="Edit clinical history">🗂 Hx</a>
+            <a href="{{ url_for('predict.new_visit_form', patient_id=p.id) }}" class="btn btn-sm btn-primary">+ Visit</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">🩺</div>
+    <div class="empty-title">No patients assigned yet.</div>
+    <div class="empty-sub">Contact lab staff to register patients.</div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script>
+// Draw mini sparkline for each patient
+document.querySelectorAll('.sparkline').forEach(canvas => {
+  const scores = JSON.parse(canvas.dataset.scores);
+  const ctx = canvas.getContext('2d');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: scores.map((_, i) => i + 1),
+      datasets: [{ data: scores, borderColor: '#1565C0', borderWidth: 2,
+                   pointRadius: 2, fill: false, tension: 0.3 }]
+    },
+    options: { responsive: false, plugins: { legend: { display: false },
+               tooltip: { enabled: false } },
+               scales: { x: { display: false }, y: { display: false, min: 0, max: 100 } } }
+  });
+});
+</script>
+{% endblock %}

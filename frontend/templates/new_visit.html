@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}New Visit — {{ patient.full_name }}{% endblock %}
+{% block breadcrumb %}
+  <span class="breadcrumb">New Visit — {{ patient.full_name }}</span>
+{% endblock %}
+
+{% block content %}
+<div class="results-header" style="margin-bottom:1.25rem">
+  <div class="patient-avatar">{{ patient.full_name[0]|upper }}</div>
+  <div class="patient-meta">
+    <h1 class="patient-name">{{ patient.full_name }}</h1>
+    <div class="patient-sub">
+      {{ patient.mrn }} · Age {{ patient.age or '—' }}
+      · Visit #{{ patient.visits|length + 1 }} (new)
+    </div>
+  </div>
+</div>
+
+<form method="POST"
+      action="{{ url_for('predict.predict', patient_id=patient.id) }}"
+      enctype="multipart/form-data" id="patientForm">
+
+  <div class="form-grid">
+
+    <!-- Clinical features -->
+    <div class="card full-width">
+      <div class="card-header">
+        <h2 class="card-title">🫀 Cardiac Clinical Parameters</h2>
+        <span class="card-sub">Cleveland Heart Disease Dataset — 13 features</span>
+      </div>
+      <div class="form-row cols-3">
+        <div class="form-group"><label class="form-label">Age <span class="required">*</span></label>
+          <input type="number" name="age" min="1" max="120" class="form-input"
+                 value="{{ patient.age or '' }}" required /></div>
+        <div class="form-group"><label class="form-label">Sex <span class="required">*</span></label>
+          <select name="sex" class="form-select" required>
+            <option value="" disabled selected>Select</option>
+            <option value="0" {% if patient.gender == 'Female' %}selected{% endif %}>Female (0)</option>
+            <option value="1" {% if patient.gender == 'Male' %}selected{% endif %}>Male (1)</option>
+          </select></div>
+        <div class="form-group"><label class="form-label">Chest Pain Type <span class="required">*</span><span class="tooltip" title="1=Typical angina, 2=Atypical, 3=Non-anginal, 4=Asymptomatic">ⓘ</span></label>
+          <select name="cp" class="form-select" required>
+            <option value="" disabled selected>Select</option>
+            <option value="1">1 — Typical Angina</option>
+            <option value="2">2 — Atypical Angina</option>
+            <option value="3">3 — Non-anginal Pain</option>
+            <option value="4">4 — Asymptomatic</option>
+          </select></div>
+        <div class="form-group"><label class="form-label">Resting BP (mmHg) <span class="required">*</span><span class="tooltip" title=">140 mmHg triggers clinical rule">ⓘ</span></label>
+          <input type="number" name="trestbps" min="80" max="250" class="form-input" required /></div>
+        <div class="form-group"><label class="form-label">Cholesterol (mg/dl) <span class="required">*</span></label>
+          <input type="number" name="chol" min="100" max="700" class="form-input" required /></div>
+        <div class="form-group"><label class="form-label">Fasting BS > 120 mg/dl <span class="required">*</span></label>
+          <select name="fbs" class="form-select" required>
+            <option value="" disabled selected>Select</option>
+            <option value="0">No (0)</option><option value="1">Yes (1)</option>
+          </select></div>
+        <div class="form-group"><label class="form-label">Resting ECG <span class="required">*</span></label>
+          <select name="restecg" class="form-select" required>
+            <option value="" disabled selected>Select</option>
+            <option value="0">0 — Normal</option>
+            <option value="1">1 — ST-T Abnormality</option>
+            <option value="2">2 — LV Hypertrophy</option>
+          </select></div>
+        <div class="form-group"><label class="form-label">Max Heart Rate <span class="required">*</span><span class="tooltip" title="<100 bpm triggers clinical rule">ⓘ</span></label>
+          <input type="number" name="thalach" min="50" max="250" class="form-input" required /></div>
+        <div class="form-group"><label class="form-label">Exercise Angina <span class="required">*</span></label>
+          <select name="exang" class="form-select" required>
+            <option value="" disabled selected>Select</option>
+            <option value="0">No (0)</option><option value="1">Yes (1)</option>
+          </select></div>
+        <div class="form-group"><label class="form-label">ST Depression <span class="required">*</span><span class="tooltip" title=">2.0 triggers ischaemia rule">ⓘ</span></label>
+          <input type="number" name="oldpeak" min="0" max="10" step="0.1" class="form-input" required /></div>
+        <div class="form-group"><label class="form-label">ST Slope <span class="required">*</span></label>
+          <select name="slope" class="form-select" required>
+            <option value="" disabled selected>Select</option>
+            <option value="1">1 — Upsloping</option>
+            <option value="2">2 — Flat</option>
+            <option value="3">3 — Downsloping</option>
+          </select></div>
+        <div class="form-group"><label class="form-label">Major Vessels (0–3)</label>
+          <select name="ca" class="form-select">
+            <option value="0" selected>0</option>
+            <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+          </select></div>
+        <div class="form-group"><label class="form-label">Thalassemia <span class="tooltip" title="3=Normal, 6=Fixed, 7=Reversible">ⓘ</span></label>
+          <select name="thal" class="form-select">
+            <option value="3" selected>3 — Normal</option>
+            <option value="6">6 — Fixed Defect</option>
+            <option value="7">7 — Reversible Defect</option>
+          </select></div>
+      </div>
+    </div>
+
+    <!-- Notes -->
+    <div class="card full-width">
+      <div class="card-header"><h2 class="card-title">📝 Clinical Notes</h2></div>
+      <div style="padding:1rem 1.25rem">
+        <textarea name="notes" class="form-input" rows="3"
+                  placeholder="Optional: chief complaint, additional observations…"
+                  style="resize:vertical;width:100%"></textarea>
+      </div>
+    </div>
+
+    <!-- X-ray -->
+    <div class="card full-width">
+      <div class="card-header">
+        <h2 class="card-title">🫁 Chest X-Ray</h2>
+        <span class="card-sub optional">Optional — enables CNN + Grad-CAM analysis</span>
+      </div>
+      <div class="xray-upload-area" id="xrayDropZone">
+        <input type="file" name="xray" id="xrayInput" accept=".jpg,.jpeg,.png" class="file-input-hidden" />
+        <div class="upload-content" id="uploadPrompt">
+          <div class="upload-icon">🖼</div>
+          <div class="upload-title">Drop chest X-ray here or click to browse</div>
+          <div class="upload-sub">JPEG / PNG · max 16 MB</div>
+        </div>
+        <div class="upload-preview hidden" id="uploadPreview">
+          <img id="previewImg" src="" alt="preview" class="preview-img" />
+          <div class="preview-name" id="previewName"></div>
+          <button type="button" class="btn btn-sm btn-outline" id="removeXray">✕ Remove</button>
+        </div>
+      </div>
+      <div class="form-row cols-3">
+        <div class="form-group"><label class="form-label">Temperature (°C) <span class="optional">(optional)</span></label>
+          <input type="number" name="temperature_c" min="35" max="42" step="0.1" class="form-input" placeholder="37.0" /></div>
+        <div class="form-group"><label class="form-label">SpO₂ (%) <span class="optional">(optional)</span></label>
+          <input type="number" name="spo2" min="70" max="100" class="form-input" placeholder="98" /></div>
+        <div class="form-group"><label class="form-label">Respiratory Rate (br/min) <span class="optional">(optional)</span></label>
+          <input type="number" name="respiratory_rate" min="8" max="50" class="form-input" placeholder="16" /></div>
+      </div>
+    </div>
+
+    <!-- Submit -->
+    <div class="full-width submit-row">
+      <button type="submit" class="btn btn-primary btn-xl" id="submitBtn">
+        <span id="submitLabel">⚙ &nbsp; Run MediScan Analysis</span>
+        <span id="submitSpinner" class="hidden">⏳ &nbsp; Analysing…</span>
+      </button>
+      <div class="submit-note">3–8 seconds · Ensemble prediction · SHAP · LIME · Risk scoring</div>
+    </div>
+
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}My Health Records{% endblock %}
+{% block breadcrumb %}<span class="breadcrumb">My Health Records</span>{% endblock %}
+
+{% block content %}
+<!-- Patient info card -->
+<div class="results-header">
+  <div class="patient-avatar">{{ patient.full_name[0]|upper }}</div>
+  <div class="patient-meta">
+    <h1 class="patient-name">{{ patient.full_name }}</h1>
+    <div class="patient-sub">
+      {{ patient.mrn }} &nbsp;·&nbsp;
+      Age {{ patient.age or '—' }} &nbsp;·&nbsp;
+      {{ patient.gender or '—' }} &nbsp;·&nbsp;
+      Blood group: {{ patient.blood_group or '—' }}
+      {% if patient.assigned_doctor %}
+      &nbsp;·&nbsp; 🩺 Dr. {{ patient.assigned_doctor.full_name }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Risk trend chart -->
+{% if patient.risk_trend|length > 1 %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">📈 Your Cardiac Risk Trend</h2>
+    <span class="card-sub">Lower is better · Review with your doctor</span>
+  </div>
+  <div style="padding:1rem 1.5rem;position:relative;height:200px">
+    <canvas id="trendChart"></canvas>
+  </div>
+</div>
+{% endif %}
+
+<!-- Visit timeline -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">📋 My Visit History</h2>
+    <span class="card-sub">Read-only — contact your doctor or lab to add a record</span>
+  </div>
+
+  {% if patient.visits %}
+  <div style="padding:1rem 1.25rem">
+    {% for v in patient.visits|reverse %}
+    {% set hp = v.heart_prediction %}
+    <div class="visit-card {% if hp and hp.risk_tier == 'HIGH' %}visit-high{% elif hp and hp.risk_tier == 'MONITOR' %}visit-monitor{% endif %}">
+      <div class="visit-header">
+        <div class="visit-num">Visit #{{ v.visit_number }}</div>
+        <div class="visit-date">{{ v.visit_date.strftime('%d %B %Y') }}</div>
+        {% if hp %}
+        <span class="risk-badge" style="background:{{ hp.risk_tier_bg }};color:{{ hp.risk_tier_color }}">
+          {{ hp.risk_tier }} — {{ hp.risk_score }}/100
+        </span>
+        {% endif %}
+        <a href="{{ url_for('patients.visit_results', patient_id=patient.id, visit_id=v.id) }}"
+           class="btn btn-sm btn-outline">View Details →</a>
+      </div>
+      {% if hp %}
+      <div class="visit-body">
+        <div class="visit-stat">
+          <span class="vs-label">Cardiac prediction</span>
+          <span class="vs-val">{{ hp.predicted_class }}</span>
+        </div>
+        <div class="visit-stat">
+          <span class="vs-label">Confidence</span>
+          <span class="vs-val">{{ hp.confidence_pct }}%</span>
+        </div>
+        {% if hp.triggered_rules %}
+        <div class="visit-stat">
+          <span class="vs-label">Rules triggered</span>
+          <span class="vs-val">{{ hp.triggered_rules|length }}</span>
+        </div>
+        {% endif %}
+        {% set pp = v.pneumonia_prediction %}
+        {% if pp %}
+        <div class="visit-stat">
+          <span class="vs-label">Pneumonia</span>
+          <span class="vs-val">{{ pp.predicted_class }}</span>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">🩺</div>
+    <div class="empty-title">No visits recorded yet.</div>
+    <div class="empty-sub">Your doctor or lab staff will add records after your consultation.</div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if patient.risk_trend|length > 1 %}
+<script>
+const trend = {{ risk_trend }};
+const ctx = document.getElementById('trendChart').getContext('2d');
+new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: trend.map(t => `Visit ${t.visit_number}`),
+    datasets: [{
+      label: 'Risk Score',
+      data: trend.map(t => t.score),
+      borderColor: '#1565C0',
+      backgroundColor: 'rgba(21,101,192,.08)',
+      borderWidth: 2.5,
+      pointBackgroundColor: trend.map(t => t.color),
+      pointRadius: 6,
+      fill: true, tension: 0.35,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      y: { min: 0, max: 100, grid: { color: '#E2E8F0' },
+           ticks: { callback: v => v + '/100' } },
+      x: { grid: { color: '#E2E8F0' } }
+    },
+    plugins: { legend: { display: false },
+               tooltip: { callbacks: { label: c => `Score: ${c.parsed.y}/100` } } }
+  }
+});
+</script>
+{% endif %}
+{% endblock %}

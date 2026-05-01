@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}Clinical History — {{ patient.full_name }}{% endblock %}
+{% block breadcrumb %}
+  <span class="breadcrumb-link" onclick="history.back()" style="cursor:pointer">← Back</span>
+  <span class="breadcrumb-sep">›</span>
+  <span class="breadcrumb">Clinical History — {{ patient.full_name }}</span>
+{% endblock %}
+
+{% block content %}
+
+<!-- Patient header -->
+<div class="results-header" style="margin-bottom:1.25rem">
+  <div class="patient-avatar">{{ patient.full_name[0]|upper }}</div>
+  <div class="patient-meta">
+    <h1 class="patient-name">{{ patient.full_name }}</h1>
+    <div class="patient-sub">{{ patient.mrn }} · Age {{ patient.age or '—' }}</div>
+  </div>
+  {% if hist.updated_at and hist.id %}
+  <div style="font-size:.75rem;color:var(--text-muted);text-align:right">
+    Last updated<br/>
+    <strong>{{ hist.updated_at.strftime('%d %b %Y, %H:%M') }}</strong>
+    {% if hist.updated_by %}<br/>by {{ hist.updated_by.display_name }}{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<form method="POST">
+
+  <!-- ── Smoking ──────────────────────────────────────────────────────────── -->
+  <div class="card full-width">
+    <div class="card-header">
+      <h2 class="card-title">🚭 Smoking History</h2>
+    </div>
+    <div class="form-row cols-3">
+
+      <div class="form-group">
+        <label class="form-label">Smoking Status</label>
+        <select name="smoking_status" class="form-select" id="smokingStatus"
+                onchange="toggleSmokingFields()">
+          <option value="never"   {% if hist.smoking_status == 'never'   %}selected{% endif %}>Never smoked</option>
+          <option value="former"  {% if hist.smoking_status == 'former'  %}selected{% endif %}>Former smoker</option>
+          <option value="current" {% if hist.smoking_status == 'current' %}selected{% endif %}>Current smoker</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="cigPerDayField"
+           style="{% if hist.smoking_status == 'never' %}display:none{% endif %}">
+        <label class="form-label">Cigarettes per day</label>
+        <input type="number" name="cigarettes_per_day" min="1" max="100"
+               class="form-input" value="{{ hist.cigarettes_per_day or '' }}" />
+      </div>
+
+      <div class="form-group" id="smokingYearsField"
+           style="{% if hist.smoking_status == 'never' %}display:none{% endif %}">
+        <label class="form-label">Years of smoking</label>
+        <input type="number" name="smoking_years" min="1" max="80"
+               class="form-input" value="{{ hist.smoking_years or '' }}" />
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Alcohol ──────────────────────────────────────────────────────────── -->
+  <div class="card full-width">
+    <div class="card-header">
+      <h2 class="card-title">🍷 Alcohol Use</h2>
+    </div>
+    <div class="form-row cols-3">
+
+      <div class="form-group">
+        <label class="form-label">Alcohol Use</label>
+        <select name="alcohol_status" class="form-select" id="alcoholStatus"
+                onchange="toggleAlcoholField()">
+          <option value="none"   {% if hist.alcohol_status == 'none'   %}selected{% endif %}>None</option>
+          <option value="social" {% if hist.alcohol_status == 'social' %}selected{% endif %}>Social / occasional</option>
+          <option value="heavy"  {% if hist.alcohol_status == 'heavy'  %}selected{% endif %}>Heavy (&gt;14 units/week)</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="unitsField"
+           style="{% if hist.alcohol_status in ['none', ''] %}display:none{% endif %}">
+        <label class="form-label">Units per week
+          <span class="tooltip" title="1 unit = 10 ml pure alcohol (e.g. 1 small beer, 1 measure spirits)">ⓘ</span>
+        </label>
+        <input type="number" name="alcohol_units_week" min="1" max="200"
+               class="form-input" value="{{ hist.alcohol_units_week or '' }}" />
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Medical background ────────────────────────────────────────────────── -->
+  <div class="card full-width">
+    <div class="card-header">
+      <h2 class="card-title">🏥 Medical Background</h2>
+    </div>
+    <div class="form-row cols-3">
+
+      <div class="form-group">
+        <label class="form-label">Family History of CAD
+          <span class="tooltip" title="First-degree relative (parent, sibling) with coronary artery disease before age 65">ⓘ</span>
+        </label>
+        <select name="family_history_cad" class="form-select">
+          <option value="0" {% if not hist.family_history_cad %}selected{% endif %}>No</option>
+          <option value="1" {% if hist.family_history_cad %}selected{% endif %}>Yes</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Diabetes Type</label>
+        <select name="diabetes_type" class="form-select">
+          <option value="none"        {% if hist.diabetes_type in (None,'none','') %}selected{% endif %}>None</option>
+          <option value="prediabetic" {% if hist.diabetes_type == 'prediabetic' %}selected{% endif %}>Prediabetic / IGT</option>
+          <option value="type1"       {% if hist.diabetes_type == 'type1' %}selected{% endif %}>Type 1 Diabetes</option>
+          <option value="type2"       {% if hist.diabetes_type == 'type2' %}selected{% endif %}>Type 2 Diabetes</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Hypertension (clinically diagnosed)</label>
+        <select name="hypertension_diagnosed" class="form-select">
+          <option value="0" {% if not hist.hypertension_diagnosed %}selected{% endif %}>No</option>
+          <option value="1" {% if hist.hypertension_diagnosed %}selected{% endif %}>Yes</option>
+        </select>
+      </div>
+
+    </div>
+
+    <!-- Previous cardiac events — multi-select checkboxes -->
+    <div style="padding:0 1.25rem 1.25rem">
+      <label class="form-label" style="margin-bottom:.65rem;display:block">
+        Previous Cardiac / Vascular Events
+        <span class="optional">(tick all that apply)</span>
+      </label>
+      <div class="events-grid">
+        {% for code, label in event_options %}
+        <label class="event-checkbox">
+          <input type="checkbox" name="previous_events" value="{{ code }}"
+                 {% if code in hist.previous_events %}checked{% endif %} />
+          {{ label }}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Physical / lifestyle ──────────────────────────────────────────────── -->
+  <div class="card full-width">
+    <div class="card-header">
+      <h2 class="card-title">⚖ Physical & Lifestyle</h2>
+    </div>
+    <div class="form-row cols-3">
+
+      <div class="form-group">
+        <label class="form-label">BMI
+          <span class="tooltip" title="Body Mass Index = weight(kg) / height(m)²">ⓘ</span>
+        </label>
+        <input type="number" name="bmi" min="10" max="80" step="0.1"
+               class="form-input" placeholder="e.g. 27.4"
+               value="{{ '%.1f'|format(hist.bmi) if hist.bmi else '' }}" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Exercise Frequency</label>
+        <select name="exercise_frequency" class="form-select">
+          <option value="sedentary" {% if hist.exercise_frequency == 'sedentary' %}selected{% endif %}>Sedentary (desk job, no exercise)</option>
+          <option value="light"     {% if hist.exercise_frequency == 'light'     %}selected{% endif %}>Light (1–2 days/week)</option>
+          <option value="moderate"  {% if hist.exercise_frequency == 'moderate'  %}selected{% endif %}>Moderate (3–4 days/week)</option>
+          <option value="active"    {% if hist.exercise_frequency == 'active'    %}selected{% endif %}>Active (5+ days/week)</option>
+        </select>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Free-text notes ───────────────────────────────────────────────────── -->
+  <div class="card full-width">
+    <div class="card-header">
+      <h2 class="card-title">📝 Additional Clinical Notes</h2>
+      <span class="card-sub">Occupation, stress level, relevant medications, travel history, other context</span>
+    </div>
+    <div style="padding:1rem 1.25rem">
+      <textarea name="notes" class="form-input" rows="4" style="resize:vertical;width:100%"
+                placeholder="e.g. Patient is a long-distance truck driver; reports high occupational stress. On aspirin 75 mg since 2021. Father died of MI at age 58. Declined statin last visit due to myalgia…">{{ hist.notes or '' }}</textarea>
+    </div>
+  </div>
+
+  <!-- ── Submit ────────────────────────────────────────────────────────────── -->
+  <div class="full-width submit-row">
+    <button type="submit" class="btn btn-primary btn-xl">💾 &nbsp; Save Clinical History</button>
+    <div class="submit-note">
+      This information is visible to the assigned doctor and lab staff only.
+      It directly personalises the AI-generated recommendations for this patient.
+    </div>
+  </div>
+
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleSmokingFields() {
+  const status = document.getElementById('smokingStatus').value;
+  const show   = status !== 'never';
+  document.getElementById('cigPerDayField').style.display   = show ? '' : 'none';
+  document.getElementById('smokingYearsField').style.display = show ? '' : 'none';
+}
+function toggleAlcoholField() {
+  const status = document.getElementById('alcoholStatus').value;
+  document.getElementById('unitsField').style.display = status !== 'none' ? '' : 'none';
+}
+</script>
+{% endblock %}

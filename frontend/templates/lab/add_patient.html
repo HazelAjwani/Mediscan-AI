@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Register Patient{% endblock %}
+{% block breadcrumb %}
+  <a href="{{ url_for('lab.patients') }}" class="breadcrumb-link">Patients</a>
+  <span class="breadcrumb-sep">›</span>
+  <span class="breadcrumb">Register Patient</span>
+{% endblock %}
+
+{% block content %}
+<div style="max-width:700px">
+<div class="card">
+  <div class="card-header"><h2 class="card-title">👤 Register New Patient</h2></div>
+  <form method="POST" style="padding:1.25rem">
+
+    <div class="card-header" style="background:#F8FAFC;border-radius:0;margin:-1.25rem -1.25rem 1rem"><h3 style="font-size:.85rem;color:#64748B;font-weight:700">DEMOGRAPHICS</h3></div>
+    <div class="form-row cols-3">
+      <div class="form-group">
+        <label class="form-label">Full Name <span class="required">*</span></label>
+        <input type="text" name="full_name" class="form-input" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Date of Birth</label>
+        <input type="date" name="date_of_birth" class="form-input" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Gender</label>
+        <select name="gender" class="form-select">
+          <option value="">— select —</option>
+          <option>Male</option><option>Female</option><option>Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Blood Group</label>
+        <select name="blood_group" class="form-select">
+          <option value="">— select —</option>
+          {% for bg in ['A+','A-','B+','B-','AB+','AB-','O+','O-'] %}
+          <option>{{ bg }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone</label>
+        <input type="text" name="phone" class="form-input" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Assign Doctor</label>
+        <select name="assigned_doctor_id" class="form-select">
+          <option value="">Unassigned</option>
+          {% for d in doctors %}
+          <option value="{{ d.id }}">{{ d.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="card-header" style="background:#F8FAFC;border-radius:0;margin:.5rem -1.25rem 1rem"><h3 style="font-size:.85rem;color:#64748B;font-weight:700">PATIENT LOGIN ACCOUNT <span style="font-weight:400">(optional — leave blank to skip)</span></h3></div>
+    <div class="form-row cols-3">
+      <div class="form-group">
+        <label class="form-label">Username
+          <span class="tooltip" title="Convention: firstinitial.lastname — e.g. j.smith">ⓘ</span>
+        </label>
+        <input type="text" name="username" class="form-input" placeholder="j.smith" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input type="email" name="email" class="form-input" placeholder="jane@patient.ai" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" name="password" class="form-input" />
+      </div>
+    </div>
+
+    <div style="margin-top:1rem;display:flex;gap:.75rem">
+      <button type="submit" class="btn btn-primary">Register Patient</button>
+      <a href="{{ url_for('lab.patients') }}" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</div>
+</div>
+{% endblock %}

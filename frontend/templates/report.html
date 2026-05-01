@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>MediScan AI — Clinical Report {{ patient.mrn }} Visit {{ visit.visit_number }}</title>
+<style>
+/* ── Reset ──────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+@page {
+  size: A4;
+  margin: 18mm 14mm 22mm 14mm;
+  @bottom-center {
+    content: "MediScan AI  ·  Page " counter(page) " of " counter(pages)
+             "  ·  STRICTLY CONFIDENTIAL — AUTHORISED CLINICAL USE ONLY";
+    font-family: Arial, sans-serif;
+    font-size: 7pt;
+    color: #78909C;
+  }
+}
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 9.5pt;
+  color: #212121;
+  background: #fff;
+  line-height: 1.5;
+}
+
+/* ── Page breaks ────────────────────────────────────────────── */
+.page-break  { page-break-before: always; }
+.avoid-break { page-break-inside: avoid; }
+
+/* ── Letterhead ─────────────────────────────────────────────── */
+.lh-table { width: 100%; border-collapse: collapse; border-bottom: 3pt solid #1A237E; padding-bottom: 6px; margin-bottom: 12px; }
+.lh-brand h1  { font-size: 17pt; font-weight: 900; color: #1A237E; letter-spacing: 1px; }
+.lh-brand .tag { font-size: 7.5pt; color: #546E7A; text-transform: uppercase; letter-spacing: .5px; }
+.lh-meta  { text-align: right; font-size: 8pt; color: #546E7A; line-height: 1.7; vertical-align: top; }
+.lh-meta strong { color: #1A237E; font-size: 9pt; display: block; }
+
+/* ── Section headings ───────────────────────────────────────── */
+.section-title {
+  font-size: 9.5pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  color: #1A237E;
+  border-bottom: 1px solid #C5CAE9;
+  padding-bottom: 3px;
+  margin: 13px 0 7px;
+}
+
+/* ── Generic data table ─────────────────────────────────────── */
+.dt { width: 100%; border-collapse: collapse; font-size: 9pt; }
+.dt th, .dt td { padding: 3.5px 7px; border: 1px solid #E0E0E0; }
+.dt th { background: #E8EAF6; color: #1A237E; font-weight: 700; text-align: left; }
+.dt tr:nth-child(even) td { background: #FAFAFA; }
+.dt .v { font-weight: 600; }
+
+/* ── Two-column outer table ─────────────────────────────────── */
+.col2 { width: 100%; border-collapse: collapse; }
+.col2 > tbody > tr > td { vertical-align: top; }
+.col2 > tbody > tr > td:first-child { padding-right: 6px; width: 50%; }
+.col2 > tbody > tr > td:last-child  { padding-left: 6px; width: 50%; }
+
+/* ── Risk badge ─────────────────────────────────────────────── */
+.rb { display: inline-block; padding: 1px 9px; border-radius: 999px; font-weight: 700; font-size: 8.5pt; }
+.rb-HIGH    { background: #FFCDD2; color: #B71C1C; }
+.rb-MONITOR { background: #FFE0B2; color: #BF360C; }
+.rb-LOW     { background: #C8E6C9; color: #1B5E20; }
+
+/* ── Gauge stats table ──────────────────────────────────────── */
+.gs { width: 100%; border-collapse: collapse; font-size: 9pt; }
+.gs td { padding: 3px 5px; border-bottom: 1px dashed #E0E0E0; }
+.gs tr:last-child td { border-bottom: none; }
+.gs .lbl { color: #546E7A; }
+.gs .val { font-weight: 700; text-align: right; }
+
+/* ── Triggered rules ────────────────────────────────────────── */
+.rules { list-style: none; padding: 0; margin: 4px 0; }
+.rules li {
+  padding: 3px 6px 3px 20px;
+  position: relative;
+  font-size: 9pt;
+  border-bottom: 1px solid #F5F5F5;
+}
+.rules li::before { content: "⚡"; position: absolute; left: 4px; }
+
+/* ── Clinical input grid (using table, not CSS grid) ────────── */
+.ci-t { width: 100%; border-collapse: collapse; font-size: 9pt; }
+.ci-t th { background: #E8EAF6; color: #1A237E; font-weight: 700; padding: 3px 6px; border: 1px solid #E0E0E0; }
+.ci-t td { padding: 3px 6px; border: 1px solid #E0E0E0; }
+.ci-t tr:nth-child(even) td { background: #FAFAFA; }
+
+/* ── SHAP legend ────────────────────────────────────────────── */
+.shap-leg { font-size: 8pt; margin-bottom: 5px; }
+.sdot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: middle; margin-right: 3px; }
+
+/* ── Recommendation sections ────────────────────────────────── */
+.rec-head {
+  font-size: 9pt; font-weight: 700; color: #37474F;
+  background: #ECEFF1; padding: 2px 7px;
+  border-left: 3px solid #1A237E; margin-bottom: 3px;
+}
+.recs { list-style: none; padding: 0; margin: 0 0 6px; }
+.recs li {
+  padding: 2.5px 5px 2.5px 16px;
+  position: relative;
+  font-size: 8.5pt;
+  border-bottom: 1px solid #F5F5F5;
+  line-height: 1.4;
+}
+.recs li::before { content: "→"; position: absolute; left: 4px; color: #1565C0; }
+
+/* ── Explanation / callout boxes ─────────────────────────────── */
+.box-blue {
+  background: #E3F2FD; border-left: 4px solid #1565C0;
+  padding: 6px 9px; font-size: 9pt; border-radius: 2px; margin: 5px 0; line-height: 1.5;
+}
+.box-yellow {
+  background: #FFFDE7; border: 1px solid #F9A825; border-radius: 3px;
+  padding: 5px 9px; font-size: 8.5pt; margin-top: 5px; line-height: 1.5;
+}
+.box-yellow .lbl { font-weight: 700; font-size: 8pt; color: #795548; }
+.box-purple {
+  background: #F3E5F5; border-left: 3px solid #7B1FA2;
+  padding: 4px 9px; font-size: 9pt; margin-top: 6px;
+}
+
+/* ── History tags ────────────────────────────────────────────── */
+.htags td { padding: 2px 4px; font-size: 8pt; }
+.htag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 8pt; font-weight: 600; }
+
+/* ── Disclaimer ─────────────────────────────────────────────── */
+.disclaimer {
+  margin-top: 16px; padding: 9px 11px;
+  background: #FFF8E1; border: 1px solid #FFD54F; border-radius: 3px;
+  font-size: 8pt; color: #4E342E; line-height: 1.55;
+}
+.disclaimer strong { color: #BF360C; }
+
+/* ── Signature block ─────────────────────────────────────────── */
+.sig-t { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.sig-t td { vertical-align: top; padding: 0 8px 0 0; }
+.sig-t td:last-child { padding: 0 0 0 8px; }
+.sig-box { border-top: 1px solid #90A4AE; padding-top: 4px; font-size: 8.5pt; color: #546E7A; }
+.sig-box .sn { font-size: 9.5pt; font-weight: 700; color: #1A237E; }
+
+/* ── Chart images ────────────────────────────────────────────── */
+.ci-img { max-width: 100%; height: auto; display: block; margin: 5px auto; }
+</style>
+</head>
+<body>
+
+<!-- ══ LETTERHEAD ══════════════════════════════════════════════════════════ -->
+<table class="lh-table"><tbody><tr>
+  <td class="lh-brand">
+    <h1>MediScan AI</h1>
+    <div class="tag">Intelligent Clinical Decision Support System</div>
+  </td>
+  <td class="lh-meta">
+    <strong>CLINICAL VISIT REPORT</strong>
+    Report ID: {{ patient.mrn }}-V{{ visit.visit_number }}<br/>
+    Generated: {{ generated_at.strftime('%d %B %Y, %H:%M UTC') }}<br/>
+    Prepared by: {{ reporter.display_name }} ({{ reporter.role.replace('_',' ')|title }})
+  </td>
+</tr></tbody></table>
+
+
+<!-- ══ SECTION 1 — PATIENT IDENTIFICATION ════════════════════════════════ -->
+<div class="section-title">1. Patient Identification</div>
+<table class="col2"><tbody><tr>
+  <td>
+    <table class="dt">
+      <tr><th colspan="2">Patient Details</th></tr>
+      <tr><td>Full Name</td>     <td class="v">{{ patient.full_name }}</td></tr>
+      <tr><td>MRN</td>           <td class="v">{{ patient.mrn }}</td></tr>
+      <tr><td>Date of Birth</td> <td class="v">{{ patient.date_of_birth.strftime('%d %b %Y') if patient.date_of_birth else '—' }}</td></tr>
+      <tr><td>Age</td>           <td class="v">{{ patient.age or '—' }} years</td></tr>
+      <tr><td>Gender</td>        <td class="v">{{ patient.gender or '—' }}</td></tr>
+      <tr><td>Blood Group</td>   <td class="v">{{ patient.blood_group or '—' }}</td></tr>
+      <tr><td>Contact</td>       <td class="v">{{ patient.phone or '—' }}</td></tr>
+    </table>
+  </td>
+  <td>
+    <table class="dt">
+      <tr><th colspan="2">Visit Details</th></tr>
+      <tr><td>Visit Number</td>     <td class="v">{{ visit.visit_number }}</td></tr>
+      <tr><td>Visit Date</td>       <td class="v">{{ visit.visit_date.strftime('%d %b %Y') }}</td></tr>
+      <tr><td>Recorded By</td>      <td class="v">{{ visit.recorded_by.display_name if visit.recorded_by else '—' }}</td></tr>
+      <tr><td>Assigned Doctor</td>  <td class="v">{{ patient.assigned_doctor.full_name if patient.assigned_doctor else 'Unassigned' }}</td></tr>
+      <tr><td>Dept / Specialty</td> <td class="v">
+        {% if patient.assigned_doctor %}
+          {{ patient.assigned_doctor.department }} · {{ patient.assigned_doctor.specialization }}
+        {% else %}—{% endif %}
+      </td></tr>
+      {% if visit.notes %}<tr><td>Visit Notes</td><td>{{ visit.notes }}</td></tr>{% endif %}
+    </table>
+  </td>
+</tr></tbody></table>
+
+
+<!-- ══ SECTION 2 — CLINICAL BACKGROUND ══════════════════════════════════ -->
+{% if patient.history %}
+<div class="section-title">2. Clinical Background</div>
+<div class="avoid-break">
+
+  <!-- History tags row -->
+  <table class="htags"><tbody><tr>
+    {% for tag in patient.history.summary_tags %}
+    <td><span class="htag" style="background:{{ tag.bg }};color:{{ tag.color }}">{{ tag.label }}</span></td>
+    {% endfor %}
+    {% if patient.history.bmi %}
+    <td><span class="htag" style="background:#EFEBE9;color:#5D4037">BMI {{ '%.1f'|format(patient.history.bmi) }}</span></td>
+    {% endif %}
+    {% if patient.history.exercise_frequency %}
+    <td><span class="htag" style="background:#E8F5E9;color:#2E7D32">{{ patient.history.exercise_frequency|capitalize }} activity</span></td>
+    {% endif %}
+  </tr></tbody></table>
+
+  <table class="col2" style="margin-top:5px"><tbody><tr>
+    <td>
+      <table class="dt">
+        <tr><th>Risk Factor</th><th>Status</th></tr>
+        <tr><td>Smoking</td><td class="v">
+          {{ patient.history.smoking_status|capitalize }}
+          {% if patient.history.smoking_status != 'never' and patient.history.cigarettes_per_day %}
+            ({{ patient.history.cigarettes_per_day }} cig/day · {{ patient.history.smoking_years or '?' }} yrs)
+          {% endif %}
+        </td></tr>
+        <tr><td>Alcohol</td><td class="v">
+          {{ patient.history.alcohol_status|capitalize }}
+          {% if patient.history.alcohol_units_week %} ({{ patient.history.alcohol_units_week }} units/wk){% endif %}
+        </td></tr>
+        <tr><td>Family Hx CAD</td><td class="v">{{ 'Yes ⚠' if patient.history.family_history_cad else 'No' }}</td></tr>
+        <tr><td>Diabetes</td><td class="v">{{ patient.history.diabetes_type|capitalize if patient.history.diabetes_type not in ('none', None, '') else 'None' }}</td></tr>
+        <tr><td>Hypertension</td><td class="v">{{ 'Yes (Diagnosed)' if patient.history.hypertension_diagnosed else 'No' }}</td></tr>
+        <tr><td>Risk Amplifier</td><td class="v">{{ patient.history.risk_amplifier }} / 10</td></tr>
+      </table>
+    </td>
+    <td>
+      <table class="dt">
+        <tr><th colspan="2">Prior Cardiac / Vascular Events</th></tr>
+        {% set evts = patient.history.previous_events %}
+        {% if evts %}
+          {% for code, label in [('mi','Myocardial Infarction'),('angina','Angina Pectoris'),('pci','PCI / Stenting'),('cabg','CABG (Bypass)'),('heart_failure','Heart Failure'),('stroke','Stroke / TIA'),('arrhythmia','Arrhythmia / AF')] %}
+            {% if code in evts %}
+            <tr><td colspan="2" style="color:#B71C1C;font-weight:600">⚠ {{ label }}</td></tr>
+            {% endif %}
+          {% endfor %}
+        {% else %}
+        <tr><td colspan="2" style="color:#888">No prior events recorded</td></tr>
+        {% endif %}
+      </table>
+    </td>
+  </tr></tbody></table>
+
+  {% if patient.history.notes %}
+  <div class="box-yellow" style="margin-top:6px">
+    <div class="lbl">📝 Clinician Notes</div>
+    {{ patient.history.notes }}
+  </div>
+  {% endif %}
+
+</div>
+{% endif %}
+
+
+<!-- ══ SECTION 3 — CARDIAC RISK ASSESSMENT ═══════════════════════════════ -->
+{% if heart_pred %}
+{% set s3 = '3' if patient.history else '2' %}
+<div class="section-title">{{ s3 }}. Cardiac Risk Assessment</div>
+<div class="avoid-break">
+
+  <table class="col2"><tbody><tr>
+    <td style="text-align:center;vertical-align:middle;padding-right:10px">
+      {{ heart_gauge_svg|safe }}
+    </td>
+    <td>
+      <table class="gs">
+        <tr><td class="lbl">Risk Tier</td>
+            <td class="val"><span class="rb rb-{{ heart_pred.risk_tier }}">{{ heart_pred.risk_tier }}</span></td></tr>
+        <tr><td class="lbl">Composite Risk Score</td>
+            <td class="val">{{ heart_pred.risk_score }} / 100</td></tr>
+        <tr><td class="lbl">Model Probability</td>
+            <td class="val">{{ heart_pred.confidence_pct }}%</td></tr>
+        <tr><td class="lbl">Model</td>
+            <td class="val">Ensemble (RF + XGBoost + MLP)</td></tr>
+        {% if patient.history and patient.history.risk_amplifier > 0 %}
+        <tr><td class="lbl">History Risk Amplifier</td>
+            <td class="val">{{ patient.history.risk_amplifier }} / 10</td></tr>
+        {% endif %}
+      </table>
+    </td>
+  </tr></tbody></table>
+
+  {% if heart_pred.triggered_rules %}
+  <div style="margin-top:6px">
+    <div style="font-size:9pt;font-weight:700;color:#37474F;margin-bottom:2px">
+      Triggered Clinical Rules ({{ heart_pred.triggered_rules|length }}):
+    </div>
+    <ul class="rules">
+      {% for rule in heart_pred.triggered_rules %}<li>{{ rule }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+</div>
+
+<!-- Clinical Input Values -->
+{% if visit.clinical_input %}
+{% set ci = visit.clinical_input %}
+<div class="section-title">{{ s3 }}.a Clinical Input Values</div>
+<div class="avoid-break">
+  <table class="ci-t">
+    <tr>
+      <th>Feature</th><th>Value</th>
+      <th>Feature</th><th>Value</th>
+    </tr>
+    <tr>
+      <td>Age</td><td>{{ ci.age|int if ci.age else '—' }} yrs</td>
+      <td>Resting BP</td><td>{{ ci.trestbps|int if ci.trestbps else '—' }} mmHg</td>
+    </tr>
+    <tr>
+      <td>Sex</td><td>{{ 'Male' if ci.sex == 1 else 'Female' }}</td>
+      <td>Cholesterol</td><td>{{ ci.chol|int if ci.chol else '—' }} mg/dL</td>
+    </tr>
+    <tr>
+      <td>Chest Pain Type</td>
+      <td>{{ ['Typical Angina','Atypical Angina','Non-anginal','Asymptomatic'][ci.cp|int] if ci.cp is not none else '—' }}</td>
+      <td>Fasting BS &gt;120</td><td>{{ 'Yes' if ci.fbs == 1 else 'No' }}</td>
+    </tr>
+    <tr>
+      <td>Resting ECG</td>
+      <td>{{ ['Normal','ST-T Abnormal','LV Hypertrophy'][ci.restecg|int] if ci.restecg is not none else '—' }}</td>
+      <td>Max Heart Rate</td><td>{{ ci.thalach|int if ci.thalach else '—' }} bpm</td>
+    </tr>
+    <tr>
+      <td>Exercise Angina</td><td>{{ 'Yes' if ci.exang == 1 else 'No' }}</td>
+      <td>ST Depression</td><td>{{ ci.oldpeak }}</td>
+    </tr>
+    <tr>
+      <td>ST Slope</td>
+      <td>{{ ['Upsloping','Flat','Downsloping'][ci.slope|int] if ci.slope is not none else '—' }}</td>
+      <td>Major Vessels (CA)</td><td>{{ ci.ca|int if ci.ca is not none else '—' }}</td>
+    </tr>
+    <tr>
+      <td>Thal</td>
+      <td>{{ {3:'Normal',6:'Fixed Defect',7:'Reversible Defect'}.get(ci.thal|int,'—') if ci.thal is not none else '—' }}</td>
+      <td></td><td></td>
+    </tr>
+  </table>
+</div>
+{% endif %}
+
+<!-- SHAP Feature Contributions -->
+{% if shap_chart_svg %}
+<div class="section-title">{{ s3 }}.b AI Explanation — SHAP Feature Contributions</div>
+<div class="avoid-break">
+  <div class="shap-leg">
+    <span class="sdot" style="background:#C62828"></span> Increases risk (positive SHAP) &nbsp;&nbsp;
+    <span class="sdot" style="background:#1565C0"></span> Decreases risk (negative SHAP)
+  </div>
+  {{ shap_chart_svg|safe }}
+  <div style="font-size:7.5pt;color:#78909C;margin-top:3px">
+    SHAP values show the marginal contribution of each feature to this patient's specific
+    prediction. Magnitude = influence on model output.
+  </div>
+</div>
+{% endif %}
+
+{% endif %} {# /heart_pred #}
+
+
+<!-- ══ SECTION 4 — PNEUMONIA (if X-ray submitted) ════════════════════════ -->
+{% if pneumo_pred %}
+{% set sp = '4' if (patient.history and heart_pred) else ('3' if (patient.history or heart_pred) else '2') %}
+<div class="section-title page-break">{{ sp }}. Pulmonary / Pneumonia Assessment</div>
+<div class="avoid-break">
+  <table class="col2"><tbody><tr>
+    <td style="text-align:center;vertical-align:middle;padding-right:10px">
+      {{ pneumo_gauge_svg|safe }}
+    </td>
+    <td>
+      <table class="gs">
+        <tr><td class="lbl">Classification</td>
+            <td class="val"><span class="rb rb-{{ pneumo_pred.risk_tier }}">{{ pneumo_pred.risk_tier }}</span></td></tr>
+        <tr><td class="lbl">Risk Score</td>       <td class="val">{{ pneumo_pred.risk_score }} / 100</td></tr>
+        <tr><td class="lbl">Confidence</td>       <td class="val">{{ pneumo_pred.confidence_pct }}%</td></tr>
+        <tr><td class="lbl">Model</td>             <td class="val">ResNet-18 (Temperature Scaled)</td></tr>
+      </table>
+    </td>
+  </tr></tbody></table>
+
+  {% if gradcam_data_uri %}
+  <div style="margin-top:7px">
+    <div style="font-size:9pt;font-weight:700;color:#37474F;margin-bottom:3px">Grad-CAM Activation Heatmap:</div>
+    <img src="{{ gradcam_data_uri }}" class="ci-img" style="max-height:190px;border:1px solid #E0E0E0;border-radius:3px"/>
+    <div style="font-size:7.5pt;color:#78909C;margin-top:2px">
+      Gradient-weighted Class Activation Map — red/yellow = regions most influential to classification.
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+
+<!-- ══ SECTION 5 — CLINICAL RECOMMENDATIONS ══════════════════════════════ -->
+{% if cardiac_rec or pneumo_rec %}
+<div class="section-title page-break">
+  {% if patient.history and heart_pred and pneumo_pred %}5{% elif (patient.history and heart_pred) or (patient.history and pneumo_pred) or (heart_pred and pneumo_pred) %}4{% else %}3{% endif %}.
+  Clinical Recommendations
+</div>
+
+{% if cardiac_rec %}
+<div class="avoid-break">
+  <div style="font-size:10pt;font-weight:700;color:{{ cardiac_rec.urgency_color }};margin-bottom:4px">
+    🩺 Cardiac — {{ cardiac_rec.urgency_label }}
+  </div>
+  <div class="box-blue">{{ cardiac_rec.risk_explanation }}</div>
+
+  <table class="col2" style="margin-top:6px"><tbody><tr>
+    {% if cardiac_rec.immediate_actions %}
+    <td>
+      <div class="rec-head">⚡ Immediate Actions</div>
+      <ul class="recs">{% for i in cardiac_rec.immediate_actions %}<li>{{ i }}</li>{% endfor %}</ul>
+    </td>
+    {% endif %}
+    {% if cardiac_rec.recommended_tests %}
+    <td>
+      <div class="rec-head">🧪 Recommended Tests</div>
+      <ul class="recs">{% for i in cardiac_rec.recommended_tests %}<li>{{ i }}</li>{% endfor %}</ul>
+    </td>
+    {% endif %}
+  </tr></tbody></table>
+
+  <table class="col2" style="margin-top:5px"><tbody><tr>
+    {% if cardiac_rec.medication_hints %}
+    <td>
+      <div class="rec-head">💊 Medication Considerations</div>
+      <ul class="recs">{% for i in cardiac_rec.medication_hints %}<li>{{ i }}</li>{% endfor %}</ul>
+    </td>
+    {% endif %}
+    {% if cardiac_rec.lifestyle_advice %}
+    <td>
+      <div class="rec-head">🌿 Lifestyle Advice</div>
+      <ul class="recs">{% for i in cardiac_rec.lifestyle_advice %}<li>{{ i }}</li>{% endfor %}</ul>
+    </td>
+    {% endif %}
+  </tr></tbody></table>
+
+  {% if cardiac_rec.follow_up %}
+  <div class="box-purple">📅 <strong>Follow-up:</strong> {{ cardiac_rec.follow_up }}</div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if pneumo_rec %}
+<div class="avoid-break" style="margin-top:9px">
+  <div style="font-size:10pt;font-weight:700;color:{{ pneumo_rec.urgency_color }};margin-bottom:4px">
+    🫁 Pulmonary — {{ pneumo_rec.urgency_label }}
+  </div>
+  <div class="box-blue">{{ pneumo_rec.risk_explanation }}</div>
+
+  <table class="col2" style="margin-top:6px"><tbody><tr>
+    {% if pneumo_rec.immediate_actions %}
+    <td>
+      <div class="rec-head">⚡ Immediate Actions</div>
+      <ul class="recs">{% for i in pneumo_rec.immediate_actions %}<li>{{ i }}</li>{% endfor %}</ul>
+    </td>
+    {% endif %}
+    {% if pneumo_rec.recommended_tests %}
+    <td>
+      <div class="rec-head">🧪 Recommended Tests</div>
+      <ul class="recs">{% for i in pneumo_rec.recommended_tests %}<li>{{ i }}</li>{% endfor %}</ul>
+    </td>
+    {% endif %}
+  </tr></tbody></table>
+
+  {% if pneumo_rec.follow_up %}
+  <div class="box-purple">📅 <strong>Follow-up:</strong> {{ pneumo_rec.follow_up }}</div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endif %} {# /recommendations #}
+
+
+<!-- ══ DISCLAIMER + SIGNATURE ════════════════════════════════════════════ -->
+<div class="disclaimer">
+  <strong>⚠ IMPORTANT DISCLAIMER</strong><br/>
+  This report was generated by the <strong>MediScan AI Clinical Decision Support System</strong>,
+  an AI-assisted tool designed to <em>support</em>, not replace, clinical decision-making.
+  Predictions and recommendations are generated by machine-learning models trained on retrospective
+  data and are provided for informational purposes only.<br/><br/>
+  <strong>This report does not constitute a medical diagnosis.</strong> All clinical decisions —
+  including diagnosis, treatment, prescribing, and patient management — must be made by a qualified,
+  licensed healthcare professional based on a complete clinical assessment. AI-generated risk scores
+  must be interpreted in the context of the full clinical picture, local guidelines, and professional
+  judgement.<br/><br/>
+  <strong>STRICTLY CONFIDENTIAL.</strong> Intended solely for the authorised healthcare team
+  responsible for the patient named above. Unauthorised disclosure is prohibited.
+</div>
+
+<table class="sig-t"><tbody><tr>
+  <td>
+    <div class="sig-box">
+      <div class="sn">{{ patient.assigned_doctor.full_name if patient.assigned_doctor else 'Attending Clinician' }}</div>
+      <div>{{ patient.assigned_doctor.specialization if patient.assigned_doctor else '' }}</div>
+      <br/>Signature: ___________________________<br/>
+      Date reviewed: ________________________
+    </div>
+  </td>
+  <td>
+    <div class="sig-box">
+      <div class="sn">Report Prepared By</div>
+      {{ reporter.display_name }}<br/>
+      Role: {{ reporter.role.replace('_',' ')|title }}<br/>
+      System: MediScan AI v1.0<br/>
+      <span style="font-size:8pt;color:#78909C">{{ generated_at.strftime('%d %b %Y %H:%M UTC') }}</span>
+    </div>
+  </td>
+</tr></tbody></table>
+
+</body>
+</html>
